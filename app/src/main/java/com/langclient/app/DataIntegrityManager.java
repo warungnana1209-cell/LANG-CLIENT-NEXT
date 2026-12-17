@@ -10,6 +10,8 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.MessageDigest;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
 
 public class DataIntegrityManager {
 
@@ -28,6 +30,7 @@ public class DataIntegrityManager {
     public static final String PREF_NAME = "lc_prefs";
     public static final String KEY_DATA_URL = "game_data_url";
     public static final String KEY_DATA_SHA256 = "game_data_sha256";
+    public static final String KEY_EXTRACTED_OK = "game_data_extracted_ok";
     public static final String DATA_FILENAME = "langclient_data.zip";
 
     public static File getDataDir(Context ctx) {
@@ -36,6 +39,12 @@ public class DataIntegrityManager {
         File dataDir = new File(dir, "game_data");
         if (!dataDir.exists()) dataDir.mkdirs();
         return dataDir;
+    }
+
+    public static File getExtractedDir(Context ctx) {
+        File out = new File(getDataDir(ctx), "runtime_locked");
+        if (!out.exists()) out.mkdirs();
+        return out;
     }
 
     public static File getDataFile(Context ctx) {
@@ -54,7 +63,16 @@ public class DataIntegrityManager {
         }
         try {
             String actual = computeSha256(f).toLowerCase();
-            return actual.equals(expected) ? Status.VALID_LOCKED : Status.MODIFIED_TAMPERED;
+            if (!actual.equals(expected)) {
+                return Status.MODIFIED_TAMPERED;
+            }
+            if (p.getBoolean(KEY_EXTRACTED_OK, false)) {
+                File marker = new File(getExtractedDir(ctx), ".lc_manifest_ok");
+                if (!marker.exists()) {
+                    return Status.MODIFIED_TAMPERED;
+                }
+            }
+            return Status.VALID_LOCKED;
         } catch (Exception e) {
             return Status.MODIFIED_TAMPERED;
         }
@@ -66,11 +84,11 @@ public class DataIntegrityManager {
 
         HttpURLConnection conn = null;
         try {
-            cb.onProgress(0, "Menghubungi server data...");
+            cb.onProgress(0, "Menghubungi manifest server...");
             URL url = new URL(urlStr);
             conn = (HttpURLConnection) url.openConnection();
             conn.setConnectTimeout(10000);
-            conn.setReadTimeout(20000);
+            conn.setReadTimeout(25000);
             conn.connect();
 
             int code = conn.getResponseCode();
@@ -94,7 +112,7 @@ public class DataIntegrityManager {
                         int pct = (int) ((downloaded * 100L) / total);
                         if (pct != lastPct) {
                             lastPct = pct;
-                            cb.onProgress(pct, "Mengunduh data... " + pct + "%");
+                            cb.onProgress(pct, "Mengunduh paket data... " + pct + "%");
                         }
                     } else {
                         cb.onProgress(50, "Mengunduh " + (downloaded / 1024) + " KB...");
@@ -103,8 +121,14 @@ public class DataIntegrityManager {
                 out.flush();
             }
 
-            cb.onProgress(100, "Memverifikasi integritas SHA-256...");
+            cb.onProgress(92, "Verifikasi SHA-256 & ekstraksi terkunci...");
             String hash = computeSha256(temp);
+
+            File extractRoot = getExtractedDir(ctx);
+            deleteRecursive(extractRoot);
+            extractRoot.mkdirs();
+
+            boolean extracted = extractZipLocked(temp, extractRoot);
 
             if (target.exists()) {
                 target.setWritable(true);
@@ -114,15 +138,24 @@ public class DataIntegrityManager {
                 cb.onError("Gagal memindahkan file data.");
                 return;
             }
-
             target.setReadOnly();
+
+            if (extracted) {
+                File marker = new File(extractRoot, ".lc_manifest_ok");
+                try (FileOutputStream mOut = new FileOutputStream(marker)) {
+                    mOut.write(hash.getBytes("UTF-8"));
+                }
+                marker.setReadOnly();
+            }
 
             ctx.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
                     .edit()
                     .putString(KEY_DATA_URL, urlStr)
                     .putString(KEY_DATA_SHA256, hash)
+                    .putBoolean(KEY_EXTRACTED_OK, extracted)
                     .apply();
 
+            cb.onProgress(100, extracted ? "Terkunci & terekstrak." : "Terkunci (arsip non-zip).");
             cb.onSuccess(target, hash);
         } catch (Exception e) {
             if (temp.exists()) temp.delete();
@@ -130,6 +163,56 @@ public class DataIntegrityManager {
         } finally {
             if (conn != null) conn.disconnect();
         }
+    }
+
+    private static boolean extractZipLocked(File zipFile, File destDir) {
+        String canonDest;
+        try {
+            canonDest = destDir.getCanonicalPath();
+        } catch (Exception e) {
+            return false;
+        }
+
+        byte[] buf = new byte[16 * 1024];
+        try (ZipInputStream zis = new ZipInputStream(new FileInputStream(zipFile))) {
+            ZipEntry entry;
+            while ((entry = zis.getNextEntry()) != null) {
+                File outFile = new File(destDir, entry.getName());
+                String canonOut = outFile.getCanonicalPath();
+                if (!canonOut.startsWith(canonDest + File.separator)) {
+                    throw new SecurityException("Zip Slip diblokir");
+                }
+                if (entry.isDirectory()) {
+                    outFile.mkdirs();
+                } else {
+                    File parent = outFile.getParentFile();
+                    if (parent != null && !parent.exists()) parent.mkdirs();
+                    try (FileOutputStream fos = new FileOutputStream(outFile)) {
+                        int n;
+                        while ((n = zis.read(buf)) != -1) {
+                            fos.write(buf, 0, n);
+                        }
+                    }
+                    outFile.setReadOnly();
+                }
+                zis.closeEntry();
+            }
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static void deleteRecursive(File f) {
+        if (!f.exists()) return;
+        if (f.isDirectory()) {
+            File[] children = f.listFiles();
+            if (children != null) {
+                for (File c : children) deleteRecursive(c);
+            }
+        }
+        f.setWritable(true);
+        f.delete();
     }
 
     public static String computeSha256(File file) throws Exception {
