@@ -39,7 +39,7 @@ public class DataActivity extends Activity {
         btnDownload = findViewById(R.id.btn_download_data);
 
         SharedPreferences prefs = getSharedPreferences(DataIntegrityManager.PREF_NAME, MODE_PRIVATE);
-        etUrl.setText(prefs.getString(DataIntegrityManager.KEY_DATA_URL, ""));
+        etUrl.setText(prefs.getString(DataIntegrityManager.KEY_DATA_URL, ClientConfig.DEFAULT_DATA_URL));
 
         findViewById(R.id.btn_back_data).setOnClickListener(v -> finish());
         findViewById(R.id.btn_verify_data).setOnClickListener(v -> refreshStatus());

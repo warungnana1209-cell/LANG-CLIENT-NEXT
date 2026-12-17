@@ -1,13 +1,18 @@
 package com.langclient.app;
 
+import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
@@ -15,7 +20,15 @@ import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
 public class MainActivity extends Activity {
+
+    private static final int REQ_PERMISSIONS = 201;
 
     private View layerLoading;
     private View layerMenu;
@@ -23,31 +36,8 @@ public class MainActivity extends Activity {
     private TextView tvStatus, tvPercent, tvCoins, tvDataBadge, tvTargetServer;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
-    private int progress = 0;
-
-    private final Runnable loadTick = new Runnable() {
-        @Override
-        public void run() {
-            progress += 5;
-            if (progress > 100) progress = 100;
-            pbLoading.setProgress(progress);
-            tvPercent.setText(progress + "%");
-
-            if (progress < 50) {
-                tvStatus.setText("Memeriksa integritas data SA-MP...");
-            } else if (progress < 100) {
-                tvStatus.setText("Mengunci engine SA-MP ori...");
-            } else {
-                tvStatus.setText("Siap!");
-            }
-
-            if (progress < 100) {
-                handler.postDelayed(this, 25);
-            } else {
-                handler.postDelayed(() -> showMainMenu(), 180);
-            }
-        }
-    };
+    private final ExecutorService executor = Executors.newSingleThreadExecutor();
+    private boolean autoDownloadStarted = false;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -71,13 +61,109 @@ public class MainActivity extends Activity {
         findViewById(R.id.btn_play).setOnClickListener(v -> startDefaultOrSelectedServer());
 
         refreshHudInfo();
-        handler.postDelayed(loadTick, 120);
+        requestRequiredPermissionsThenCheckData();
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         refreshHudInfo();
+    }
+
+    private void requestRequiredPermissionsThenCheckData() {
+        List<String> needed = new ArrayList<>();
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                needed.add(Manifest.permission.POST_NOTIFICATIONS);
+            }
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            if (checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+                needed.add(Manifest.permission.READ_EXTERNAL_STORAGE);
+            }
+            if (checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
+                needed.add(Manifest.permission.WRITE_EXTERNAL_STORAGE);
+            }
+        }
+
+        if (!needed.isEmpty()) {
+            tvStatus.setText("Meminta izin notifikasi & akses folder...");
+            requestPermissions(needed.toArray(new String[0]), REQ_PERMISSIONS);
+            return;
+        }
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !Environment.isExternalStorageManager()) {
+            tvStatus.setText("Membuka izin akses folder penyimpanan...");
+            try {
+                Intent intent = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION);
+                intent.setData(Uri.parse("package:" + getPackageName()));
+                startActivity(intent);
+                return;
+            } catch (Exception ignored) {}
+        }
+
+        checkDataAndAutoDownload();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == REQ_PERMISSIONS) {
+            requestRequiredPermissionsThenCheckData();
+        }
+    }
+
+    private void checkDataAndAutoDownload() {
+        DataIntegrityManager.Status status = DataIntegrityManager.checkStatus(this);
+        if (status == DataIntegrityManager.Status.VALID_LOCKED) {
+            pbLoading.setProgress(100);
+            tvPercent.setText("100%");
+            tvStatus.setText("Data terkunci & terverifikasi!");
+            handler.postDelayed(this::showMainMenu, 250);
+            return;
+        }
+
+        SharedPreferences prefs = getSharedPreferences(ClientConfig.PREF_NAME, MODE_PRIVATE);
+        String url = prefs.getString(DataIntegrityManager.KEY_DATA_URL, ClientConfig.DEFAULT_DATA_URL).trim();
+
+        if (url.isEmpty()) {
+            tvStatus.setText("File data belum ada. Atur URL di menu DATA.");
+            tvPercent.setText("0%");
+            handler.postDelayed(this::showMainMenu, 450);
+            return;
+        }
+
+        if (autoDownloadStarted) return;
+        autoDownloadStarted = true;
+
+        executor.execute(() -> DataIntegrityManager.downloadAndLock(this, url, new DataIntegrityManager.DownloadCallback() {
+            @Override
+            public void onProgress(int percent, String statusText) {
+                runOnUiThread(() -> {
+                    pbLoading.setProgress(percent);
+                    tvPercent.setText(percent + "%");
+                    tvStatus.setText(statusText);
+                });
+            }
+
+            @Override
+            public void onSuccess(File file, String sha256) {
+                runOnUiThread(() -> {
+                    refreshHudInfo();
+                    Toast.makeText(MainActivity.this, "Data berhasil diunduh & dikunci!", Toast.LENGTH_SHORT).show();
+                    showMainMenu();
+                });
+            }
+
+            @Override
+            public void onError(String message) {
+                runOnUiThread(() -> {
+                    tvStatus.setText(message);
+                    refreshHudInfo();
+                    showMainMenu();
+                });
+            }
+        }));
     }
 
     private void refreshHudInfo() {
@@ -134,10 +220,11 @@ public class MainActivity extends Activity {
     }
 
     private void showMainMenu() {
-        layerLoading.animate().alpha(0f).setDuration(280).withEndAction(() -> layerLoading.setVisibility(View.GONE));
+        if (layerMenu.getVisibility() == View.VISIBLE) return;
+        layerLoading.animate().alpha(0f).setDuration(260).withEndAction(() -> layerLoading.setVisibility(View.GONE));
         layerMenu.setVisibility(View.VISIBLE);
         layerMenu.setAlpha(0f);
-        layerMenu.animate().alpha(1f).setDuration(350);
+        layerMenu.animate().alpha(1f).setDuration(320);
     }
 
     private void enableImmersiveMode() {
@@ -155,5 +242,6 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         super.onDestroy();
         handler.removeCallbacksAndMessages(null);
+        executor.shutdownNow();
     }
 }

@@ -31,6 +31,7 @@ public class DataIntegrityManager {
         MODIFIED_TAMPERED
     }
 
+    public static final String PREF_NAME = ClientConfig.PREF_NAME;
     public static final String KEY_DATA_URL = "game_data_url";
     public static final String KEY_DATA_SHA256 = "game_data_sha256";
     public static final String KEY_EXTRACTED_OK = "game_data_extracted_ok";
