@@ -165,20 +165,14 @@ public class MainActivity extends Activity {
     }
 
     private void triggerDownloadGate(boolean manual) {
-        SharedPreferences prefs = getSharedPreferences(ClientConfig.PREF_NAME, MODE_PRIVATE);
-        String url = prefs.getString(DataIntegrityManager.KEY_DATA_URL, ClientConfig.DEFAULT_DATA_URL).trim();
-        if (!url.startsWith("http://") && !url.startsWith("https://")) {
-            Toast.makeText(this, "URL arsip data belum diatur. Buka ATUR URL / CEK.", Toast.LENGTH_LONG).show();
-            return;
-        }
         if (!manual && autoDownloadStarted) return;
         autoDownloadStarted = true;
 
         btnGateDownload.setEnabled(false);
         btnGateDownload.setBackgroundResource(R.drawable.bg_btn_locked);
-        tvStatus.setTextColor(Color.parseColor("#38BDF8"));
+        tvStatus.setTextColor(Color.parseColor("#4C8BF5"));
 
-        executor.execute(() -> DataIntegrityManager.downloadAndLock(this, url, new DataIntegrityManager.DownloadCallback() {
+        executor.execute(() -> DataIntegrityManager.installBundledDataIfNeeded(this, new DataIntegrityManager.DownloadCallback() {
             @Override
             public void onProgress(int percent, String statusText) {
                 runOnUiThread(() -> {

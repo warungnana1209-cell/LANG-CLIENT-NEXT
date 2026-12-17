@@ -10,8 +10,6 @@ import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
-import java.net.HttpURLConnection;
-import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Iterator;
@@ -37,6 +35,7 @@ public class DataIntegrityManager {
     public static final String KEY_DATA_SHA256 = "game_data_sha256";
     public static final String KEY_EXTRACTED_OK = "game_data_extracted_ok";
     public static final String DATA_FILENAME = "langclient_data.zip";
+    public static final String BUNDLED_ASSET_NAME = "bundled_data.zip";
     private static final String MANIFEST_FILE = ".lc_files_sha256.json";
 
     public static File getDataDir(Context ctx) {
@@ -97,92 +96,117 @@ public class DataIntegrityManager {
         }
     }
 
-    public static void downloadAndLock(Context ctx, String urlStr, DownloadCallback cb) {
+    public static void installBundledDataIfNeeded(Context ctx, DownloadCallback cb) {
+        if (checkStatus(ctx) == Status.VALID_LOCKED) {
+            File existing = getDataFile(ctx);
+            String hash = ctx.getSharedPreferences(ClientConfig.PREF_NAME, Context.MODE_PRIVATE)
+                    .getString(KEY_DATA_SHA256, "");
+            cb.onProgress(100, "Data sudah terpasang & terkunci.");
+            cb.onSuccess(existing, hash);
+            return;
+        }
+
         File target = getDataFile(ctx);
         File temp = new File(getDataDir(ctx), DATA_FILENAME + ".part");
 
-        HttpURLConnection conn = null;
         try {
-            cb.onProgress(0, "Menghubungi manifest server...");
-            URL url = new URL(urlStr);
-            conn = (HttpURLConnection) url.openConnection();
-            conn.setConnectTimeout(10000);
-            conn.setReadTimeout(25000);
-            conn.connect();
-
-            int code = conn.getResponseCode();
-            if (code != HttpURLConnection.HTTP_OK) {
-                cb.onError("HTTP error: " + code);
-                return;
-            }
-
-            long total = conn.getContentLengthLong();
-            long downloaded = 0;
-
-            try (InputStream in = conn.getInputStream();
+            cb.onProgress(10, "Menyalin data bawaan APK...");
+            try (InputStream in = ctx.getAssets().open(BUNDLED_ASSET_NAME);
                  FileOutputStream out = new FileOutputStream(temp)) {
                 byte[] buf = new byte[16 * 1024];
                 int n;
-                int lastPct = -1;
+                long copied = 0;
                 while ((n = in.read(buf)) != -1) {
                     out.write(buf, 0, n);
-                    downloaded += n;
-                    if (total > 0) {
-                        int pct = (int) ((downloaded * 100L) / total);
-                        if (pct != lastPct) {
-                            lastPct = pct;
-                            cb.onProgress(pct, "Mengunduh paket data... " + pct + "%");
-                        }
-                    } else {
-                        cb.onProgress(50, "Mengunduh " + (downloaded / 1024) + " KB...");
-                    }
+                    copied += n;
+                    int pct = Math.min(80, 10 + (int) ((copied / (1024L * 1024L)) % 70));
+                    cb.onProgress(pct, "Menyiapkan data... " + (copied / 1024) + " KB");
                 }
                 out.flush();
             }
 
-            cb.onProgress(90, "Verifikasi SHA-256 & ekstraksi terkunci...");
-            String hash = computeSha256(temp);
-
-            File extractRoot = getExtractedDir(ctx);
-            deleteRecursive(extractRoot);
-            extractRoot.mkdirs();
-
-            JSONObject fileHashes = new JSONObject();
-            boolean extracted = extractZipLocked(temp, extractRoot, fileHashes);
-
-            if (target.exists()) {
-                target.setWritable(true);
-                target.delete();
-            }
-            if (!temp.renameTo(target)) {
-                cb.onError("Gagal memindahkan file data.");
-                return;
-            }
-            target.setReadOnly();
-
-            if (extracted) {
-                File manifest = new File(extractRoot, MANIFEST_FILE);
-                try (FileOutputStream mOut = new FileOutputStream(manifest)) {
-                    mOut.write(fileHashes.toString(2).getBytes(StandardCharsets.UTF_8));
-                }
-                manifest.setReadOnly();
-            }
-
-            ctx.getSharedPreferences(ClientConfig.PREF_NAME, Context.MODE_PRIVATE)
-                    .edit()
-                    .putString(KEY_DATA_URL, urlStr)
-                    .putString(KEY_DATA_SHA256, hash)
-                    .putBoolean(KEY_EXTRACTED_OK, extracted)
-                    .apply();
-
-            cb.onProgress(100, extracted ? "Terkunci & manifest SHA-256 tersimpan." : "Terkunci (arsip non-zip).");
-            cb.onSuccess(target, hash);
+            finalizeLockedPackage(ctx, temp, target, "assets://" + BUNDLED_ASSET_NAME, cb);
         } catch (Exception e) {
             if (temp.exists()) temp.delete();
-            cb.onError("Download gagal: " + e.getMessage());
-        } finally {
-            if (conn != null) conn.disconnect();
+            cb.onError("Data bawaan APK gagal dipasang: " + e.getMessage());
         }
+    }
+
+    public static void importAndLockFromUri(Context ctx, Uri sourceUri, DownloadCallback cb) {
+        File target = getDataFile(ctx);
+        File temp = new File(getDataDir(ctx), DATA_FILENAME + ".part");
+
+        try {
+            cb.onProgress(5, "Membaca file data dari penyimpanan...");
+            try (InputStream in = ctx.getContentResolver().openInputStream(sourceUri);
+                 FileOutputStream out = new FileOutputStream(temp)) {
+                if (in == null) {
+                    cb.onError("Gagal membuka file yang dipilih.");
+                    return;
+                }
+                byte[] buf = new byte[16 * 1024];
+                int n;
+                long copied = 0;
+                while ((n = in.read(buf)) != -1) {
+                    out.write(buf, 0, n);
+                    copied += n;
+                    int pct = Math.min(85, 5 + (int) ((copied / (1024L * 1024L)) % 80));
+                    cb.onProgress(pct, "Mengimpor data... " + (copied / 1024) + " KB");
+                }
+                out.flush();
+            }
+
+            finalizeLockedPackage(ctx, temp, target, sourceUri.toString(), cb);
+        } catch (Exception e) {
+            if (temp.exists()) temp.delete();
+            cb.onError("Import gagal: " + e.getMessage());
+        }
+    }
+
+    private static void finalizeLockedPackage(
+            Context ctx,
+            File temp,
+            File target,
+            String sourceLabel,
+            DownloadCallback cb
+    ) throws Exception {
+        cb.onProgress(90, "Verifikasi SHA-256 & ekstraksi terkunci...");
+        String hash = computeSha256(temp);
+
+        File extractRoot = getExtractedDir(ctx);
+        deleteRecursive(extractRoot);
+        extractRoot.mkdirs();
+
+        JSONObject fileHashes = new JSONObject();
+        boolean extracted = extractZipLocked(temp, extractRoot, fileHashes);
+
+        if (target.exists()) {
+            target.setWritable(true);
+            target.delete();
+        }
+        if (!temp.renameTo(target)) {
+            cb.onError("Gagal menyimpan file data.");
+            return;
+        }
+        target.setReadOnly();
+
+        if (extracted) {
+            File manifest = new File(extractRoot, MANIFEST_FILE);
+            try (FileOutputStream mOut = new FileOutputStream(manifest)) {
+                mOut.write(fileHashes.toString(2).getBytes(StandardCharsets.UTF_8));
+            }
+            manifest.setReadOnly();
+        }
+
+        ctx.getSharedPreferences(ClientConfig.PREF_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putString(KEY_DATA_URL, sourceLabel)
+                .putString(KEY_DATA_SHA256, hash)
+                .putBoolean(KEY_EXTRACTED_OK, extracted)
+                .apply();
+
+        cb.onProgress(100, extracted ? "Terkunci & manifest SHA-256 tersimpan." : "Terkunci.");
+        cb.onSuccess(target, hash);
     }
 
     private static boolean extractZipLocked(File zipFile, File destDir, JSONObject outHashes) {
@@ -264,72 +288,5 @@ public class DataIntegrityManager {
             sb.append(String.format("%02x", b));
         }
         return sb.toString();
-    }
-
-    public static void importAndLockFromUri(Context ctx, Uri sourceUri, DownloadCallback cb) {
-        File target = getDataFile(ctx);
-        File temp = new File(getDataDir(ctx), DATA_FILENAME + ".part");
-
-        try {
-            cb.onProgress(5, "Membaca file data dari penyimpanan...");
-            try (InputStream in = ctx.getContentResolver().openInputStream(sourceUri);
-                 FileOutputStream out = new FileOutputStream(temp)) {
-                if (in == null) {
-                    cb.onError("Gagal membuka file yang dipilih.");
-                    return;
-                }
-                byte[] buf = new byte[16 * 1024];
-                int n;
-                long copied = 0;
-                while ((n = in.read(buf)) != -1) {
-                    out.write(buf, 0, n);
-                    copied += n;
-                    int pct = Math.min(85, 5 + (int) ((copied / (1024L * 1024L)) % 80));
-                    cb.onProgress(pct, "Mengimpor data... " + (copied / 1024) + " KB");
-                }
-                out.flush();
-            }
-
-            cb.onProgress(90, "Verifikasi SHA-256 & ekstraksi terkunci...");
-            String hash = computeSha256(temp);
-
-            File extractRoot = getExtractedDir(ctx);
-            deleteRecursive(extractRoot);
-            extractRoot.mkdirs();
-
-            JSONObject fileHashes = new JSONObject();
-            boolean extracted = extractZipLocked(temp, extractRoot, fileHashes);
-
-            if (target.exists()) {
-                target.setWritable(true);
-                target.delete();
-            }
-            if (!temp.renameTo(target)) {
-                cb.onError("Gagal menyimpan file data.");
-                return;
-            }
-            target.setReadOnly();
-
-            if (extracted) {
-                File manifest = new File(extractRoot, MANIFEST_FILE);
-                try (FileOutputStream mOut = new FileOutputStream(manifest)) {
-                    mOut.write(fileHashes.toString(2).getBytes(StandardCharsets.UTF_8));
-                }
-                manifest.setReadOnly();
-            }
-
-            ctx.getSharedPreferences(ClientConfig.PREF_NAME, Context.MODE_PRIVATE)
-                    .edit()
-                    .putString(KEY_DATA_URL, sourceUri.toString())
-                    .putString(KEY_DATA_SHA256, hash)
-                    .putBoolean(KEY_EXTRACTED_OK, extracted)
-                    .apply();
-
-            cb.onProgress(100, extracted ? "Diimpor & manifest SHA-256 terkunci." : "Diimpor & terkunci.");
-            cb.onSuccess(target, hash);
-        } catch (Exception e) {
-            if (temp.exists()) temp.delete();
-            cb.onError("Import gagal: " + e.getMessage());
-        }
     }
 }

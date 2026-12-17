@@ -100,7 +100,7 @@
                         android:layout_marginEnd="10dp"
                         android:layout_weight="1"
                         android:background="@drawable/bg_btn_primary"
-                        android:text="Download Data"
+                        android:text="Pasang Data APK"
                         android:textAllCaps="false"
                         android:textColor="#FFFFFF"
                         android:textSize="13sp"
