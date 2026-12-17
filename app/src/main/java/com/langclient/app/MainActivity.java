@@ -16,6 +16,7 @@ import android.provider.Settings;
 import android.view.View;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
+import android.widget.Button;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -32,8 +33,10 @@ public class MainActivity extends Activity {
 
     private View layerLoading;
     private View layerMenu;
+    private View gateActions;
+    private Button btnGateDownload;
     private ProgressBar pbLoading;
-    private TextView tvStatus, tvPercent, tvCoins, tvDataBadge, tvTargetServer;
+    private TextView tvStatus, tvPercent, tvGateHint, tvCoins, tvDataBadge, tvTargetServer;
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
@@ -47,9 +50,12 @@ public class MainActivity extends Activity {
 
         layerLoading = findViewById(R.id.layer_loading);
         layerMenu = findViewById(R.id.layer_menu);
+        gateActions = findViewById(R.id.gate_actions);
+        btnGateDownload = findViewById(R.id.btn_gate_download);
         pbLoading = findViewById(R.id.pb_loading);
         tvStatus = findViewById(R.id.tv_loading_status);
         tvPercent = findViewById(R.id.tv_loading_percent);
+        tvGateHint = findViewById(R.id.tv_gate_hint);
         tvCoins = findViewById(R.id.tv_home_coins);
         tvDataBadge = findViewById(R.id.tv_data_badge);
         tvTargetServer = findViewById(R.id.tv_target_server);
@@ -60,6 +66,10 @@ public class MainActivity extends Activity {
         findViewById(R.id.btn_servers).setOnClickListener(v -> startActivity(new Intent(this, ServersActivity.class)));
         findViewById(R.id.btn_play).setOnClickListener(v -> startDefaultOrSelectedServer());
 
+        findViewById(R.id.btn_gate_open_data).setOnClickListener(v ->
+                startActivity(new Intent(this, DataActivity.class)));
+        btnGateDownload.setOnClickListener(v -> triggerDownloadGate(true));
+
         refreshHudInfo();
         requestRequiredPermissionsThenCheckData();
     }
@@ -68,6 +78,11 @@ public class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         refreshHudInfo();
+        if (layerMenu.getVisibility() != View.VISIBLE) {
+            enforceDataGate(false);
+        } else if (DataIntegrityManager.checkStatus(this) != DataIntegrityManager.Status.VALID_LOCKED) {
+            lockBackToGate();
+        }
     }
 
     private void requestRequiredPermissionsThenCheckData() {
@@ -87,13 +102,13 @@ public class MainActivity extends Activity {
         }
 
         if (!needed.isEmpty()) {
-            tvStatus.setText("Meminta izin notifikasi & akses folder...");
+            tvStatus.setText("REQUESTING NOTIFICATION & STORAGE PERMISSIONS...");
             requestPermissions(needed.toArray(new String[0]), REQ_PERMISSIONS);
             return;
         }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !Environment.isExternalStorageManager()) {
-            tvStatus.setText("Membuka izin akses folder penyimpanan...");
+            tvStatus.setText("ALL FILES ACCESS REQUIRED...");
             try {
                 Intent intent = new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION);
                 intent.setData(Uri.parse("package:" + getPackageName()));
@@ -102,7 +117,7 @@ public class MainActivity extends Activity {
             } catch (Exception ignored) {}
         }
 
-        checkDataAndAutoDownload();
+        enforceDataGate(true);
     }
 
     @Override
@@ -113,28 +128,55 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void checkDataAndAutoDownload() {
+    private void enforceDataGate(boolean allowAutoDownload) {
         DataIntegrityManager.Status status = DataIntegrityManager.checkStatus(this);
         if (status == DataIntegrityManager.Status.VALID_LOCKED) {
+            gateActions.setVisibility(View.GONE);
             pbLoading.setProgress(100);
             tvPercent.setText("100%");
-            tvStatus.setText("Data terkunci & terverifikasi!");
-            handler.postDelayed(this::showMainMenu, 250);
+            tvStatus.setText("VAULT VERIFIED • ENTERING MAIN MENU");
+            tvGateHint.setText("Integritas SHA-256 valid & terkunci read-only.");
+            handler.postDelayed(this::showMainMenu, 220);
             return;
+        }
+
+        // HARD LOCK: jangan pernah buka Main Menu kalau data belum ada atau rusak
+        layerMenu.setVisibility(View.GONE);
+        layerLoading.setVisibility(View.VISIBLE);
+        layerLoading.setAlpha(1f);
+        gateActions.setVisibility(View.VISIBLE);
+
+        if (status == DataIntegrityManager.Status.MODIFIED_TAMPERED) {
+            tvStatus.setText("INTEGRITY BREACH • MAIN MENU LOCKED");
+            tvStatus.setTextColor(Color.parseColor("#EF4444"));
+            tvGateHint.setText("File data terdeteksi berubah. Unduh ulang paket resmi untuk membuka akses.");
+        } else {
+            tvStatus.setText("GAME DATA MISSING • DOWNLOAD REQUIRED");
+            tvStatus.setTextColor(Color.parseColor("#F59E0B"));
+            tvGateHint.setText("Paket data SA-MP belum ditemukan. Masukkan URL di ATUR URL / CEK atau unduh otomatis.");
         }
 
         SharedPreferences prefs = getSharedPreferences(ClientConfig.PREF_NAME, MODE_PRIVATE);
         String url = prefs.getString(DataIntegrityManager.KEY_DATA_URL, ClientConfig.DEFAULT_DATA_URL).trim();
 
-        if (url.isEmpty()) {
-            tvStatus.setText("File data belum ada. Atur URL di menu DATA.");
-            tvPercent.setText("0%");
-            handler.postDelayed(this::showMainMenu, 450);
+        if (!url.isEmpty() && allowAutoDownload && !autoDownloadStarted) {
+            triggerDownloadGate(false);
+        }
+    }
+
+    private void triggerDownloadGate(boolean manual) {
+        SharedPreferences prefs = getSharedPreferences(ClientConfig.PREF_NAME, MODE_PRIVATE);
+        String url = prefs.getString(DataIntegrityManager.KEY_DATA_URL, ClientConfig.DEFAULT_DATA_URL).trim();
+        if (!url.startsWith("http://") && !url.startsWith("https://")) {
+            Toast.makeText(this, "URL arsip data belum diatur. Buka ATUR URL / CEK.", Toast.LENGTH_LONG).show();
             return;
         }
-
-        if (autoDownloadStarted) return;
+        if (!manual && autoDownloadStarted) return;
         autoDownloadStarted = true;
+
+        btnGateDownload.setEnabled(false);
+        btnGateDownload.setBackgroundResource(R.drawable.bg_btn_locked);
+        tvStatus.setTextColor(Color.parseColor("#38BDF8"));
 
         executor.execute(() -> DataIntegrityManager.downloadAndLock(this, url, new DataIntegrityManager.DownloadCallback() {
             @Override
@@ -142,42 +184,54 @@ public class MainActivity extends Activity {
                 runOnUiThread(() -> {
                     pbLoading.setProgress(percent);
                     tvPercent.setText(percent + "%");
-                    tvStatus.setText(statusText);
+                    tvStatus.setText(statusText.toUpperCase());
                 });
             }
 
             @Override
             public void onSuccess(File file, String sha256) {
                 runOnUiThread(() -> {
+                    btnGateDownload.setEnabled(true);
+                    btnGateDownload.setBackgroundResource(R.drawable.bg_btn_primary);
                     refreshHudInfo();
-                    Toast.makeText(MainActivity.this, "Data berhasil diunduh & dikunci!", Toast.LENGTH_SHORT).show();
-                    showMainMenu();
+                    Toast.makeText(MainActivity.this, "Data terkunci & siap! Membuka Main Menu...", Toast.LENGTH_SHORT).show();
+                    enforceDataGate(false);
                 });
             }
 
             @Override
             public void onError(String message) {
                 runOnUiThread(() -> {
-                    tvStatus.setText(message);
+                    btnGateDownload.setEnabled(true);
+                    btnGateDownload.setBackgroundResource(R.drawable.bg_btn_primary);
+                    tvStatus.setText("DOWNLOAD FAILED • GATE LOCKED");
+                    tvStatus.setTextColor(Color.parseColor("#EF4444"));
+                    tvGateHint.setText(message);
                     refreshHudInfo();
-                    showMainMenu();
                 });
             }
         }));
     }
 
+    private void lockBackToGate() {
+        layerMenu.setVisibility(View.GONE);
+        layerLoading.setVisibility(View.VISIBLE);
+        layerLoading.setAlpha(1f);
+        enforceDataGate(false);
+    }
+
     private void refreshHudInfo() {
-        tvCoins.setText("Coin: " + ShopManager.getCoins(this));
+        tvCoins.setText(ShopManager.getCoins(this) + " LC COINS");
 
         DataIntegrityManager.Status st = DataIntegrityManager.checkStatus(this);
         if (st == DataIntegrityManager.Status.VALID_LOCKED) {
-            tvDataBadge.setText("DATA: LOCKED");
+            tvDataBadge.setText("VAULT: LOCKED");
             tvDataBadge.setTextColor(Color.parseColor("#22C55E"));
         } else if (st == DataIntegrityManager.Status.MODIFIED_TAMPERED) {
-            tvDataBadge.setText("DATA: TAMPERED");
+            tvDataBadge.setText("VAULT: TAMPERED");
             tvDataBadge.setTextColor(Color.parseColor("#EF4444"));
         } else {
-            tvDataBadge.setText("DATA: MISSING");
+            tvDataBadge.setText("VAULT: MISSING");
             tvDataBadge.setTextColor(Color.parseColor("#F59E0B"));
         }
 
@@ -185,21 +239,20 @@ public class MainActivity extends Activity {
         String host = prefs.getString(ClientConfig.KEY_SELECTED_HOST, ClientConfig.DEFAULT_SERVER_HOST);
         int port = prefs.getInt(ClientConfig.KEY_SELECTED_PORT, ClientConfig.DEFAULT_SERVER_PORT);
         boolean isDefault = ClientConfig.DEFAULT_SERVER_HOST.equals(host) && port == ClientConfig.DEFAULT_SERVER_PORT;
-        tvTargetServer.setText((isDefault ? "Default Server: " : "Selected Server: ") + host + ":" + port);
+        tvTargetServer.setText((isDefault ? "DEFAULT NODE • " : "ACTIVE NODE • ") + host + ":" + port);
     }
 
     private void startDefaultOrSelectedServer() {
-        DataIntegrityManager.Status st = DataIntegrityManager.checkStatus(this);
-        if (st != DataIntegrityManager.Status.VALID_LOCKED) {
-            Toast.makeText(this, "Data SA-MP wajib terunduh & valid dulu di menu DATA!", Toast.LENGTH_LONG).show();
-            startActivity(new Intent(this, DataActivity.class));
+        if (DataIntegrityManager.checkStatus(this) != DataIntegrityManager.Status.VALID_LOCKED) {
+            lockBackToGate();
+            Toast.makeText(this, "Akses ditolak: data SA-MP wajib valid & terkunci.", Toast.LENGTH_LONG).show();
             return;
         }
 
         SharedPreferences prefs = getSharedPreferences(ClientConfig.PREF_NAME, MODE_PRIVATE);
         String nick = prefs.getString("nickname", "").trim();
         if (nick.isEmpty()) {
-            Toast.makeText(this, "Isi Nickname dulu di SETTINGS!", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Isi Nickname dulu di CONFIG & HUD!", Toast.LENGTH_LONG).show();
             startActivity(new Intent(this, SettingsActivity.class));
             return;
         }
@@ -220,8 +273,13 @@ public class MainActivity extends Activity {
     }
 
     private void showMainMenu() {
+        if (DataIntegrityManager.checkStatus(this) != DataIntegrityManager.Status.VALID_LOCKED) {
+            lockBackToGate();
+            return;
+        }
         if (layerMenu.getVisibility() == View.VISIBLE) return;
-        layerLoading.animate().alpha(0f).setDuration(260).withEndAction(() -> layerLoading.setVisibility(View.GONE));
+        gateActions.setVisibility(View.GONE);
+        layerLoading.animate().alpha(0f).setDuration(240).withEndAction(() -> layerLoading.setVisibility(View.GONE));
         layerMenu.setVisibility(View.VISIBLE);
         layerMenu.setAlpha(0f);
         layerMenu.animate().alpha(1f).setDuration(320);
