@@ -10,7 +10,7 @@ android {
         applicationId 'com.langclient.app'
         minSdk 26
         targetSdk 34
-        versionCode 1
+        versionCode 28 // auto-bumped from git commits
         versionName '0.1.0-alpha'
     }
 
