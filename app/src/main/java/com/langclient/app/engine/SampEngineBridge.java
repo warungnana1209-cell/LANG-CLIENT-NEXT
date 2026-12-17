@@ -17,7 +17,7 @@ public final class SampEngineBridge {
 
     private static final String[] KNOWN_SAMP_ENGINES = {
             LcConfig.SAMP_ENGINE_PACKAGE,
-            "ru.unisamp_mobile.game",
+            "ro.alyn_sampmobile.game",
             "com.sampmobile.game",
             "com.arizona.game",
             "com.rockstargames.gtasa"
