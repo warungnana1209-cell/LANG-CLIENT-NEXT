@@ -1,6 +1,7 @@
 package com.langclient.app;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -10,7 +11,6 @@ import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.widget.ProgressBar;
 import android.widget.TextView;
-import android.widget.Toast;
 
 public class MainActivity extends Activity {
 
@@ -43,9 +43,9 @@ public class MainActivity extends Activity {
             }
 
             if (progress < 100) {
-                handler.postDelayed(this, 45);
+                handler.postDelayed(this, 40);
             } else {
-                handler.postDelayed(() -> showMainMenu(), 300);
+                handler.postDelayed(() -> showMainMenu(), 250);
             }
         }
     };
@@ -63,13 +63,13 @@ public class MainActivity extends Activity {
         tvPercent = findViewById(R.id.tv_loading_percent);
 
         findViewById(R.id.btn_play).setOnClickListener(v ->
-                Toast.makeText(this, "Tahap berikutnya: Server Browser UDP & Native Bridge", Toast.LENGTH_SHORT).show());
+                startActivity(new Intent(this, ServersActivity.class)));
         findViewById(R.id.btn_servers).setOnClickListener(v ->
-                Toast.makeText(this, "Membuka Server Browser (segera hadir di v0.3.0)", Toast.LENGTH_SHORT).show());
+                startActivity(new Intent(this, ServersActivity.class)));
         findViewById(R.id.btn_settings).setOnClickListener(v ->
-                Toast.makeText(this, "Pengaturan Nickname & FPS (segera hadir di v0.3.0)", Toast.LENGTH_SHORT).show());
+                startActivity(new Intent(this, SettingsActivity.class)));
 
-        handler.postDelayed(loadTick, 250);
+        handler.postDelayed(loadTick, 200);
     }
 
     private void showMainMenu() {

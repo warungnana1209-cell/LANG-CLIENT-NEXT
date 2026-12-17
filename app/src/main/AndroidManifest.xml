@@ -19,5 +19,15 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".ServersActivity"
+            android:exported="false"
+            android:screenOrientation="sensorLandscape" />
+
+        <activity
+            android:name=".SettingsActivity"
+            android:exported="false"
+            android:screenOrientation="sensorLandscape" />
+
     </application>
 </manifest>
