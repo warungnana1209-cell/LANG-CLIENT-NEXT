@@ -1,186 +1,163 @@
 package com.langclient.app;
 
-import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
-import android.os.Build;
 import android.os.Bundle;
-import android.view.WindowInsets;
-import android.view.WindowInsetsController;
+import android.widget.ArrayAdapter;
+import android.widget.Button;
 import android.widget.EditText;
 import android.widget.SeekBar;
+import android.widget.Spinner;
 import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
-public class SettingsActivity extends Activity {
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.appcompat.app.AppCompatActivity;
 
-    private static final int REQ_EXPORT_HUD = 101;
-    private static final int REQ_IMPORT_HUD = 102;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.util.Locale;
 
-    private SharedPreferences prefs;
-    private EditText etNick, etFps, etEnginePkg;
-    private Switch swVoice, swAutoReconnect, swRadar, swSpeedo;
-    private SeekBar sbScale, sbOpacity, sbChatSize;
-    private TextView tvPresetName, tvScale, tvOpacity, tvChatSize;
+public class SettingsActivity extends AppCompatActivity {
+
+    private static final String[] LANGUAGES = {"Indonesia (id)", "English (en)", "Jawa (jv)"};
+
+    private Spinner spLanguage;
+    private EditText etNick;
+    private EditText etEnginePkg;
+    private SeekBar sbHudScale;
+    private Switch swVoice;
+    private SeekBar sbVoiceGain;
+    private Switch swAutoDetect;
+    private TextView tvHudFile;
+    private HudPreviewView hudPreview;
+
+    private String importedHudName = "DEFAULT.LCHUD";
+
+    private final ActivityResultLauncher<String[]> pickHudLauncher =
+            registerForActivityResult(new ActivityResultContracts.OpenDocument(), this::onHudPicked);
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_settings);
-        enableImmersiveMode();
 
-        prefs = getSharedPreferences(HudPresetManager.PREF_NAME, MODE_PRIVATE);
+        SharedPreferences prefs = getSharedPreferences(ClientConfig.PREF_NAME, MODE_PRIVATE);
 
+        Button btnBack = findViewById(R.id.btn_back_settings);
+        Button btnSave = findViewById(R.id.btn_save_settings);
+        Button btnImportHud = findViewById(R.id.btn_import_hud);
+
+        spLanguage = findViewById(R.id.sp_language);
         etNick = findViewById(R.id.et_nickname);
-        etFps = findViewById(R.id.et_fps);
-        etEnginePkg = findViewById(R.id.et_engine_pkg);
-        swVoice = findViewById(R.id.sw_voice);
-        swAutoReconnect = findViewById(R.id.sw_autoreconnect);
-        swRadar = findViewById(R.id.sw_radar);
-        swSpeedo = findViewById(R.id.sw_speedo);
-        sbScale = findViewById(R.id.sb_hud_scale);
-        sbOpacity = findViewById(R.id.sb_hud_opacity);
-        sbChatSize = findViewById(R.id.sb_chat_size);
-        tvPresetName = findViewById(R.id.tv_hud_preset_name);
-        tvScale = findViewById(R.id.tv_hud_scale);
-        tvOpacity = findViewById(R.id.tv_hud_opacity);
-        tvChatSize = findViewById(R.id.tv_chat_size);
+        etEnginePkg = findViewById(R.id.et_engine_package);
+        sbHudScale = findViewById(R.id.sb_hud_scale);
+        swVoice = findViewById(R.id.sw_voice_enabled);
+        sbVoiceGain = findViewById(R.id.sb_voice_gain);
+        swAutoDetect = findViewById(R.id.sw_auto_detect);
+        tvHudFile = findViewById(R.id.tv_hud_file);
+        hudPreview = findViewById(R.id.hud_preview_view);
 
-        // Kunci permanen package engine SA-MP
-        etEnginePkg.setText(LcConfig.SAMP_ENGINE_PACKAGE + " (Terkunci)");
-        etEnginePkg.setEnabled(false);
-        etEnginePkg.setFocusable(false);
+        ArrayAdapter<String> langAdapter = new ArrayAdapter<>(
+                this, android.R.layout.simple_spinner_dropdown_item, LANGUAGES);
+        spLanguage.setAdapter(langAdapter);
 
-        loadValues();
-        setupSeekBars();
+        String savedLang = prefs.getString("lang_code", "id");
+        if ("en".equals(savedLang)) spLanguage.setSelection(1);
+        else if ("jv".equals(savedLang)) spLanguage.setSelection(2);
+        else spLanguage.setSelection(0);
 
-        findViewById(R.id.btn_back_settings).setOnClickListener(v -> finish());
-        findViewById(R.id.btn_save_settings).setOnClickListener(v -> {
-            saveValues();
-            Toast.makeText(this, "Semua pengaturan & HUD disimpan!", Toast.LENGTH_SHORT).show();
-        });
+        etNick.setText(prefs.getString("nickname", "LangPlayer"));
+        etEnginePkg.setText(prefs.getString("engine_package", ClientConfig.LOCKED_SAMP_ENGINE_PACKAGE));
 
-        findViewById(R.id.btn_export_hud).setOnClickListener(v -> {
-            saveValues();
-            Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT);
-            intent.addCategory(Intent.CATEGORY_OPENABLE);
-            intent.setType("application/json");
-            intent.putExtra(Intent.EXTRA_TITLE, "langclient_hud.lchud");
-            startActivityForResult(intent, REQ_EXPORT_HUD);
-        });
+        int scalePct = prefs.getInt("hud_scale_pct", 100);
+        sbHudScale.setProgress(Math.max(0, Math.min(60, scalePct - 75)));
 
-        findViewById(R.id.btn_import_hud).setOnClickListener(v -> {
-            Intent intent = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-            intent.addCategory(Intent.CATEGORY_OPENABLE);
-            intent.setType("*/*");
-            startActivityForResult(intent, REQ_IMPORT_HUD);
-        });
+        boolean voiceOn = prefs.getBoolean("voice_enabled", true);
+        swVoice.setChecked(voiceOn);
+        sbVoiceGain.setProgress(prefs.getInt("voice_gain_pct", 80));
+        swAutoDetect.setChecked(prefs.getBoolean("auto_detect_enabled", true));
 
-        findViewById(R.id.btn_share_hud).setOnClickListener(v -> {
-            try {
-                saveValues();
-                String json = HudPresetManager.exportFromPrefs(this).toString(2);
-                Intent share = new Intent(Intent.ACTION_SEND);
-                share.setType("text/plain");
-                share.putExtra(Intent.EXTRA_SUBJECT, "LANG CLIENT HUD Preset");
-                share.putExtra(Intent.EXTRA_TEXT, json);
-                startActivity(Intent.createChooser(share, "Bagikan Preset HUD"));
-            } catch (Exception e) {
-                Toast.makeText(this, "Gagal share HUD: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+        importedHudName = prefs.getString("hud_file_name", "DEFAULT.LCHUD");
+        tvHudFile.setText("HUD Aktif: " + importedHudName);
+        refreshPreview();
+
+        btnImportHud.setOnClickListener(v -> pickHudLauncher.launch(new String[]{
+                "*/*"
+        }));
+
+        SeekBar.OnSeekBarChangeListener previewListener = new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+                refreshPreview();
             }
-        });
+            @Override public void onStartTrackingTouch(SeekBar seekBar) {}
+            @Override public void onStopTrackingTouch(SeekBar seekBar) {}
+        };
+        sbHudScale.setOnSeekBarChangeListener(previewListener);
+        swVoice.setOnCheckedChangeListener((b, isChecked) -> refreshPreview());
 
-        findViewById(R.id.btn_reset_hud).setOnClickListener(v -> {
-            HudPresetManager.resetDefaults(this);
-            loadValues();
-            Toast.makeText(this, "HUD dikembalikan ke default", Toast.LENGTH_SHORT).show();
-        });
+        btnBack.setOnClickListener(v -> finish());
+        btnSave.setOnClickListener(v -> saveSettings(prefs));
     }
 
-    private void loadValues() {
-        etNick.setText(prefs.getString("nickname", ""));
-        etFps.setText(String.valueOf(prefs.getInt("fps_limit", 60)));
-        swVoice.setChecked(prefs.getBoolean("voice_enabled", true));
-        swAutoReconnect.setChecked(prefs.getBoolean("auto_reconnect", true));
-        swRadar.setChecked(prefs.getBoolean("show_radar", true));
-        swSpeedo.setChecked(prefs.getBoolean("show_speedo", true));
+    private void onHudPicked(Uri uri) {
+        if (uri == null) return;
+        try {
+            String rawName = uri.getLastPathSegment();
+            String safeName = (rawName == null ? "custom_hud.lchud" : rawName.replaceAll("[^A-Za-z0-9._-]", "_"));
+            File hudDir = new File(getFilesDir(), "hud_presets");
+            if (!hudDir.exists()) hudDir.mkdirs();
+            File outFile = new File(hudDir, safeName);
 
-        int scale = prefs.getInt("hud_scale", 100);
-        int opacity = prefs.getInt("hud_opacity", 85);
-        int chat = prefs.getInt("chat_size", 14);
+            try (InputStream in = getContentResolver().openInputStream(uri);
+                 FileOutputStream out = new FileOutputStream(outFile)) {
+                if (in == null) {
+                    Toast.makeText(this, "Gagal membaca file HUD", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                byte[] buf = new byte[8192];
+                int n;
+                while ((n = in.read(buf)) != -1) {
+                    out.write(buf, 0, n);
+                }
+            }
 
-        sbScale.setProgress(Math.max(0, Math.min(80, scale - 60)));
-        sbOpacity.setProgress(Math.max(0, Math.min(80, opacity - 20)));
-        sbChatSize.setProgress(Math.max(0, Math.min(12, chat - 10)));
-
-        tvPresetName.setText("Preset aktif: " + prefs.getString("hud_preset_name", "Default LC"));
-        tvScale.setText("Skala HUD: " + scale + "%");
-        tvOpacity.setText("Opasitas HUD: " + opacity + "%");
-        tvChatSize.setText("Ukuran Teks Chat: " + chat + " sp");
+            importedHudName = safeName.toUpperCase(Locale.ROOT);
+            tvHudFile.setText("HUD Aktif: " + importedHudName);
+            refreshPreview();
+            Toast.makeText(this, "HUD diimpor: " + importedHudName, Toast.LENGTH_SHORT).show();
+        } catch (Exception e) {
+            Toast.makeText(this, "Import HUD gagal: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+        }
     }
 
-    private void setupSeekBars() {
-        sbScale.setOnSeekBarChangeListener(simpleListener(p -> tvScale.setText("Skala HUD: " + (60 + p) + "%")));
-        sbOpacity.setOnSeekBarChangeListener(simpleListener(p -> tvOpacity.setText("Opasitas HUD: " + (20 + p) + "%")));
-        sbChatSize.setOnSeekBarChangeListener(simpleListener(p -> tvChatSize.setText("Ukuran Teks Chat: " + (10 + p) + " sp")));
+    private void refreshPreview() {
+        float scale = (75 + sbHudScale.getProgress()) / 100f;
+        hudPreview.setHudConfig(importedHudName, scale, swVoice.isChecked());
     }
 
-    private void saveValues() {
-        int fps = 60;
-        try { fps = Integer.parseInt(etFps.getText().toString().trim()); } catch (NumberFormatException ignored) {}
-        fps = Math.max(30, Math.min(120, fps));
+    private void saveSettings(SharedPreferences prefs) {
+        int idx = spLanguage.getSelectedItemPosition();
+        String langCode = (idx == 1) ? "en" : (idx == 2 ? "jv" : "id");
+        int hudScalePct = 75 + sbHudScale.getProgress();
+        String nick = etNick.getText().toString().trim();
+        if (nick.isEmpty()) nick = "LangPlayer";
 
         prefs.edit()
-                .putString("nickname", etNick.getText().toString().trim())
-                .putInt("fps_limit", fps)
+                .putString("lang_code", langCode)
+                .putString("nickname", nick)
+                .putString("hud_file_name", importedHudName)
+                .putInt("hud_scale_pct", hudScalePct)
                 .putBoolean("voice_enabled", swVoice.isChecked())
-                .putBoolean("auto_reconnect", swAutoReconnect.isChecked())
-                .putBoolean("show_radar", swRadar.isChecked())
-                .putBoolean("show_speedo", swSpeedo.isChecked())
-                .putInt("hud_scale", 60 + sbScale.getProgress())
-                .putInt("hud_opacity", 20 + sbOpacity.getProgress())
-                .putInt("chat_size", 10 + sbChatSize.getProgress())
+                .putInt("voice_gain_pct", sbVoiceGain.getProgress())
+                .putBoolean("auto_detect_enabled", swAutoDetect.isChecked())
                 .apply();
-    }
 
-    @Override
-    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
-        super.onActivityResult(requestCode, resultCode, data);
-        if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
-        Uri uri = data.getData();
-        try {
-            if (requestCode == REQ_EXPORT_HUD) {
-                HudPresetManager.writeToUri(this, uri);
-                Toast.makeText(this, "Preset HUD berhasil disimpan ke file!", Toast.LENGTH_SHORT).show();
-            } else if (requestCode == REQ_IMPORT_HUD) {
-                String name = HudPresetManager.importFromUri(this, uri);
-                loadValues();
-                Toast.makeText(this, "HUD di-import: " + name, Toast.LENGTH_SHORT).show();
-            }
-        } catch (Exception e) {
-            Toast.makeText(this, "Error file HUD: " + e.getMessage(), Toast.LENGTH_LONG).show();
-        }
-    }
-
-    private interface OnProg { void onChange(int p); }
-    private SeekBar.OnSeekBarChangeListener simpleListener(OnProg cb) {
-        return new SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(SeekBar s, int p, boolean u) { cb.onChange(p); }
-            @Override public void onStartTrackingTouch(SeekBar s) {}
-            @Override public void onStopTrackingTouch(SeekBar s) {}
-        };
-    }
-
-    private void enableImmersiveMode() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            getWindow().setDecorFitsSystemWindows(false);
-            WindowInsetsController c = getWindow().getInsetsController();
-            if (c != null) {
-                c.hide(WindowInsets.Type.systemBars());
-                c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
-            }
-        }
+        Toast.makeText(this, "Pengaturan tersimpan", Toast.LENGTH_SHORT).show();
+        finish();
     }
 }
