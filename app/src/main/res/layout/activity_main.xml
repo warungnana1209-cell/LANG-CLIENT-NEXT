@@ -45,7 +45,7 @@
                 android:layout_height="wrap_content"
                 android:background="@drawable/bg_pill_dark"
                 android:padding="10dp"
-                android:text="ru.unisamp_mobile.game"
+                android:text="ro.alyn_sampmobile.game"
                 android:textColor="@color/lc_text_primary"
                 android:textSize="11sp" />
         </LinearLayout>

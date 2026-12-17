@@ -34,7 +34,7 @@ public class DataIntegrityManager {
     public static final String KEY_DATA_URL = "game_data_url";
     public static final String KEY_DATA_SHA256 = "game_data_sha256";
     public static final String KEY_EXTRACTED_OK = "game_data_extracted_ok";
-    public static final String DATA_FILENAME = "langclient_data.zip";
+    public static final String DATA_FILENAME = "ro.alyn_sampmobile.game.zip";
     public static final String BUNDLED_ASSET_NAME = "bundled_data.zip";
     private static final String MANIFEST_FILE = ".lc_files_sha256.json";
 

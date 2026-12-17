@@ -4,7 +4,7 @@ public final class ClientConfig {
     private ClientConfig() {}
 
     // Package engine SA-MP ori dikunci permanen (tidak bisa diubah dari UI)
-    public static final String LOCKED_SAMP_ENGINE_PACKAGE = "ru.unisamp_mobile.game";
+    public static final String LOCKED_SAMP_ENGINE_PACKAGE = "ro.alyn_sampmobile.game";
 
     // Default server ketika user langsung klik START tanpa memilih server
     public static final String DEFAULT_SERVER_HOST = "127.0.0.1";
