@@ -4,6 +4,7 @@
     android:layout_height="match_parent"
     android:background="@color/lc_bg_deep">
 
+    <!-- LAYER 1: LOADING SCREEN -->
     <FrameLayout
         android:id="@+id/layer_loading"
         android:layout_width="match_parent"
@@ -41,7 +42,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_alignParentStart="true"
-                    android:text="Menyiapkan LANHG CLIENT BETA..."
+                    android:text="Menyiapkan LANG CLIENT BETA..."
                     android:textColor="@color/lc_text_primary"
                     android:textSize="13sp" />
 
@@ -68,6 +69,7 @@
         </LinearLayout>
     </FrameLayout>
 
+    <!-- LAYER 2: FIVEM-STYLE MAIN MENU -->
     <FrameLayout
         android:id="@+id/layer_menu"
         android:layout_width="match_parent"
@@ -82,39 +84,142 @@
             android:scaleType="centerCrop"
             android:src="@drawable/lc_main_menu_bg" />
 
+        <!-- Overlay gelap halus di sisi kiri untuk sidebar FiveM -->
         <View
-            android:layout_width="match_parent"
-            android:layout_height="220dp"
-            android:layout_gravity="bottom"
-            android:background="@drawable/bg_scrim_bottom" />
+            android:layout_width="270dp"
+            android:layout_height="match_parent"
+            android:layout_gravity="start"
+            android:background="#CC111827" />
 
-        <!-- Top Bar -->
+        <!-- LEFT FIVEM SIDEBAR -->
         <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_gravity="top"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
+            android:layout_width="246dp"
+            android:layout_height="match_parent"
+            android:layout_gravity="start"
+            android:orientation="vertical"
             android:paddingStart="24dp"
-            android:paddingTop="16dp"
-            android:paddingEnd="24dp">
+            android:paddingTop="20dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="20dp">
 
-            <ImageView
-                android:layout_width="32dp"
-                android:layout_height="32dp"
-                android:contentDescription="LC Logo"
-                android:scaleType="fitCenter"
-                android:src="@drawable/lc_logo" />
-
-            <TextView
-                android:layout_width="0dp"
+            <LinearLayout
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="10dp"
-                android:layout_weight="1"
-                android:text="LANHG CLIENT BETA"
-                android:textColor="@color/lc_text_primary"
-                android:textSize="15sp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <ImageView
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:contentDescription="LC Logo"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/lc_logo" />
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="LANG CLIENT"
+                        android:textColor="@color/lc_text_primary"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="BETA EDITION  •  SA-MP ORI"
+                        android:textColor="@color/lc_accent"
+                        android:textSize="10sp"
+                        android:textStyle="bold" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginTop="14dp"
+                android:layout_marginBottom="14dp"
+                android:background="@color/lc_border" />
+
+            <Button
+                android:id="@+id/btn_play"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:layout_marginBottom="8dp"
+                android:background="@drawable/bg_btn_primary"
+                android:gravity="start|center_vertical"
+                android:paddingStart="16dp"
+                android:text="START  •  MASUK SERVER"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp"
                 android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btn_servers"
+                android:layout_width="match_parent"
+                android:layout_height="40dp"
+                android:layout_marginBottom="8dp"
+                android:background="@drawable/bg_btn_secondary"
+                android:gravity="start|center_vertical"
+                android:paddingStart="16dp"
+                android:text="SERVER BROWSER (UDP)"
+                android:textColor="@color/lc_text_primary"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btn_shop"
+                android:layout_width="match_parent"
+                android:layout_height="40dp"
+                android:layout_marginBottom="8dp"
+                android:background="@drawable/bg_btn_secondary"
+                android:gravity="start|center_vertical"
+                android:paddingStart="16dp"
+                android:text="SHOP &amp; COIN"
+                android:textColor="@color/lc_accent"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btn_data"
+                android:layout_width="match_parent"
+                android:layout_height="40dp"
+                android:layout_marginBottom="8dp"
+                android:background="@drawable/bg_btn_secondary"
+                android:gravity="start|center_vertical"
+                android:paddingStart="16dp"
+                android:text="DATA &amp; INTEGRITY LOCK"
+                android:textColor="@color/lc_text_primary"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+
+            <Button
+                android:id="@+id/btn_settings"
+                android:layout_width="match_parent"
+                android:layout_height="40dp"
+                android:background="@drawable/bg_btn_secondary"
+                android:gravity="start|center_vertical"
+                android:paddingStart="16dp"
+                android:text="SETTINGS &amp; HUD (.lchud)"
+                android:textColor="@color/lc_text_primary"
+                android:textSize="11sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <!-- TOP RIGHT STATUS PILLS -->
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|end"
+            android:orientation="horizontal"
+            android:paddingTop="18dp"
+            android:paddingEnd="22dp">
 
             <TextView
                 android:id="@+id/tv_home_coins"
@@ -145,104 +250,36 @@
                 android:textSize="12sp" />
         </LinearLayout>
 
-        <!-- Bottom Action Bar -->
+        <!-- BOTTOM RIGHT SERVER & ENGINE CARD -->
         <LinearLayout
-            android:layout_width="match_parent"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_gravity="bottom"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingStart="24dp"
-            android:paddingEnd="24dp"
-            android:paddingBottom="22dp">
+            android:layout_gravity="bottom|end"
+            android:layout_marginEnd="22dp"
+            android:layout_marginBottom="20dp"
+            android:background="@drawable/bg_glass_panel"
+            android:orientation="vertical"
+            android:paddingStart="16dp"
+            android:paddingTop="12dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="12dp">
 
-            <LinearLayout
-                android:layout_width="0dp"
+            <TextView
+                android:id="@+id/tv_target_server"
+                android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:orientation="vertical">
-
-                <TextView
-                    android:id="@+id/tv_target_server"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Target: Default Server"
-                    android:textColor="@color/lc_accent"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="Engine SA-MP Ori Terkunci (Tidak Bisa Diubah)"
-                    android:textColor="@color/lc_text_secondary"
-                    android:textSize="11sp" />
-            </LinearLayout>
-
-            <Button
-                android:id="@+id/btn_data"
-                android:layout_width="wrap_content"
-                android:layout_height="42dp"
-                android:layout_marginEnd="8dp"
-                android:background="@drawable/bg_btn_secondary"
-                android:paddingStart="14dp"
-                android:paddingEnd="14dp"
-                android:text="DATA"
+                android:text="Default Server: 127.0.0.1:7777"
                 android:textColor="@color/lc_text_primary"
-                android:textSize="11sp"
-                android:textStyle="bold" />
-
-            <Button
-                android:id="@+id/btn_shop"
-                android:layout_width="wrap_content"
-                android:layout_height="42dp"
-                android:layout_marginEnd="8dp"
-                android:background="@drawable/bg_btn_secondary"
-                android:paddingStart="14dp"
-                android:paddingEnd="14dp"
-                android:text="SHOP"
-                android:textColor="@color/lc_accent"
-                android:textSize="11sp"
-                android:textStyle="bold" />
-
-            <Button
-                android:id="@+id/btn_settings"
-                android:layout_width="wrap_content"
-                android:layout_height="42dp"
-                android:layout_marginEnd="8dp"
-                android:background="@drawable/bg_btn_secondary"
-                android:paddingStart="14dp"
-                android:paddingEnd="14dp"
-                android:text="SETTINGS"
-                android:textColor="@color/lc_text_primary"
-                android:textSize="11sp"
-                android:textStyle="bold" />
-
-            <Button
-                android:id="@+id/btn_servers"
-                android:layout_width="wrap_content"
-                android:layout_height="42dp"
-                android:layout_marginEnd="8dp"
-                android:background="@drawable/bg_btn_secondary"
-                android:paddingStart="14dp"
-                android:paddingEnd="14dp"
-                android:text="SERVERS"
-                android:textColor="@color/lc_text_primary"
-                android:textSize="11sp"
-                android:textStyle="bold" />
-
-            <Button
-                android:id="@+id/btn_play"
-                android:layout_width="wrap_content"
-                android:layout_height="42dp"
-                android:background="@drawable/bg_btn_primary"
-                android:minWidth="112dp"
-                android:paddingStart="20dp"
-                android:paddingEnd="20dp"
-                android:text="START"
-                android:textColor="#FFFFFF"
                 android:textSize="12sp"
                 android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="Engine: ru.unisamp_mobile.game (Terkunci)"
+                android:textColor="@color/lc_text_secondary"
+                android:textSize="11sp" />
         </LinearLayout>
     </FrameLayout>
 </FrameLayout>

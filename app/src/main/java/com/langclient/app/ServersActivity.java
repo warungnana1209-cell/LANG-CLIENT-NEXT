@@ -16,8 +16,6 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import com.langclient.app.engine.SampEngineBridge;
-
 import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
@@ -25,7 +23,6 @@ import java.util.concurrent.Executors;
 
 public class ServersActivity extends Activity {
 
-    private static final String PREF_NAME = "lc_prefs";
     private static final String KEY_SERVERS = "saved_servers";
 
     private LinearLayout container;
@@ -38,7 +35,7 @@ public class ServersActivity extends Activity {
         setContentView(R.layout.activity_servers);
         enableImmersiveMode();
 
-        prefs = getSharedPreferences(PREF_NAME, MODE_PRIVATE);
+        prefs = getSharedPreferences(ClientConfig.PREF_NAME, MODE_PRIVATE);
         container = findViewById(R.id.container_servers);
 
         findViewById(R.id.btn_back_servers).setOnClickListener(v -> finish());
@@ -53,7 +50,7 @@ public class ServersActivity extends Activity {
         Set<String> saved = prefs.getStringSet(KEY_SERVERS, null);
         if (saved == null || saved.isEmpty()) {
             TextView empty = new TextView(this);
-            empty.setText("Belum ada server. Ketuk '+ TAMBAH' lalu masukkan IP:PORT server SA-MP / open.mp.");
+            empty.setText("Belum ada server tambahan. Ketuk '+ TAMBAH' lalu masukkan IP:PORT server SA-MP / open.mp. Tanpa memilih server, tombol START akan masuk ke Default Server (" + ClientConfig.DEFAULT_SERVER_HOST + ":" + ClientConfig.DEFAULT_SERVER_PORT + ").");
             empty.setTextColor(Color.parseColor("#AAB2BF"));
             empty.setTextSize(13f);
             empty.setPadding(8, 24, 8, 8);
@@ -65,7 +62,7 @@ public class ServersActivity extends Activity {
         for (String entry : saved) {
             String[] parts = entry.split(":");
             String host = parts[0];
-            int port = 7777;
+            int port = ClientConfig.DEFAULT_SERVER_PORT;
             if (parts.length > 1) {
                 try { port = Integer.parseInt(parts[1]); } catch (NumberFormatException ignored) {}
             }
@@ -95,7 +92,7 @@ public class ServersActivity extends Activity {
                     if (info.online) {
                         dot.setBackgroundColor(Color.parseColor("#22C55E"));
                         tvName.setText(info.hostname);
-                        tvMeta.setText(info.gamemode + "  •  " + info.language + "  •  Ketuk untuk CONNECT");
+                        tvMeta.setText(info.gamemode + "  •  " + info.language + "  •  Ketuk untuk Pilih & CONNECT");
                         tvPlayers.setText(info.players + " / " + info.maxPlayers);
                         tvPing.setText(info.pingMs + " ms");
                     } else {
@@ -111,37 +108,47 @@ public class ServersActivity extends Activity {
     }
 
     private void confirmConnect(String host, int port) {
-        if (LcConfig.REQUIRE_DATA_BEFORE_CONNECT) {
-            DataIntegrityManager.Status status = DataIntegrityManager.checkStatus(this);
-            if (status != DataIntegrityManager.Status.VALID_LOCKED) {
-                String msg = status == DataIntegrityManager.Status.MODIFIED_TAMPERED
-                        ? "Data SA-MP terdeteksi dimodifikasi/rusak! Unduh ulang dulu."
-                        : "Data SA-MP belum diunduh. Wajib unduh data dulu sebelum masuk server.";
-                Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
-                startActivity(new Intent(this, DataActivity.class));
-                return;
-            }
-        }
+        prefs.edit()
+                .putString(ClientConfig.KEY_SELECTED_HOST, host)
+                .putInt(ClientConfig.KEY_SELECTED_PORT, port)
+                .apply();
 
         String nick = prefs.getString("nickname", "").trim();
         if (nick.isEmpty()) {
-            Toast.makeText(this, "Isi Nickname dulu di menu SETTINGS!", Toast.LENGTH_LONG).show();
+            Toast.makeText(this, "Server " + host + ":" + port + " dipilih. Isi Nickname dulu di SETTINGS!", Toast.LENGTH_LONG).show();
             startActivity(new Intent(this, SettingsActivity.class));
             return;
         }
 
-        String detected = SampEngineBridge.detectInstalledEngine(this);
-        String engineLabel = detected != null ? detected : LcConfig.SAMP_ENGINE_PACKAGE + " (belum terpasang)";
-
         new AlertDialog.Builder(this)
                 .setTitle("Connect ke Server SA-MP")
-                .setMessage("Server: " + host + ":" + port
-                        + "\nNickname: " + nick
-                        + "\nEngine Ori: " + engineLabel
-                        + "\nData: VALID & READ-ONLY")
-                .setPositiveButton("CONNECT", (d, w) -> SampEngineBridge.launchAndConnect(this, host, port, nick))
-                .setNegativeButton("Batal", null)
+                .setMessage("Server: " + host + ":" + port + "\nNickname: " + nick + "\nEngine Terkunci: " + ClientConfig.LOCKED_SAMP_ENGINE_PACKAGE)
+                .setPositiveButton("CONNECT", (d, w) -> launchSampEngine(host, port, nick))
+                .setNegativeButton("Pilih Saja", null)
                 .show();
+    }
+
+    private void launchSampEngine(String host, int port, String nick) {
+        if (DataIntegrityManager.checkStatus(this) != DataIntegrityManager.Status.VALID_LOCKED) {
+            Toast.makeText(this, "Data SA-MP wajib terunduh & valid dulu di menu DATA!", Toast.LENGTH_LONG).show();
+            startActivity(new Intent(this, DataActivity.class));
+            return;
+        }
+
+        try {
+            Intent launch = getPackageManager().getLaunchIntentForPackage(ClientConfig.LOCKED_SAMP_ENGINE_PACKAGE);
+            if (launch == null) {
+                Toast.makeText(this, "Engine SA-MP ori (" + ClientConfig.LOCKED_SAMP_ENGINE_PACKAGE + ") belum terpasang.", Toast.LENGTH_LONG).show();
+                return;
+            }
+            launch.putExtra("host", host);
+            launch.putExtra("port", port);
+            launch.putExtra("nickname", nick);
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(launch);
+        } catch (Exception e) {
+            Toast.makeText(this, "Gagal membuka engine: " + e.getMessage(), Toast.LENGTH_LONG).show();
+        }
     }
 
     private void showAddServerDialog() {
@@ -155,7 +162,7 @@ public class ServersActivity extends Activity {
                 .setPositiveButton("Simpan", (d, w) -> {
                     String addr = input.getText().toString().trim();
                     if (addr.isEmpty()) return;
-                    if (!addr.contains(":")) addr = addr + ":7777";
+                    if (!addr.contains(":")) addr = addr + ":" + ClientConfig.DEFAULT_SERVER_PORT;
                     Set<String> set = new HashSet<>(prefs.getStringSet(KEY_SERVERS, new HashSet<>()));
                     set.add(addr);
                     prefs.edit().putStringSet(KEY_SERVERS, set).apply();

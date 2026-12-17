@@ -3,13 +3,17 @@ package com.langclient.app;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import org.json.JSONObject;
+
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.util.Iterator;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -27,16 +31,14 @@ public class DataIntegrityManager {
         MODIFIED_TAMPERED
     }
 
-    public static final String PREF_NAME = "lc_prefs";
     public static final String KEY_DATA_URL = "game_data_url";
     public static final String KEY_DATA_SHA256 = "game_data_sha256";
     public static final String KEY_EXTRACTED_OK = "game_data_extracted_ok";
     public static final String DATA_FILENAME = "langclient_data.zip";
+    private static final String MANIFEST_FILE = ".lc_files_sha256.json";
 
     public static File getDataDir(Context ctx) {
-        File dir = ctx.getExternalFilesDir(null);
-        if (dir == null) dir = ctx.getFilesDir();
-        File dataDir = new File(dir, "game_data");
+        File dataDir = new File(ctx.getFilesDir(), "game_data");
         if (!dataDir.exists()) dataDir.mkdirs();
         return dataDir;
     }
@@ -56,7 +58,7 @@ public class DataIntegrityManager {
         if (!f.exists() || f.length() == 0) {
             return Status.MISSING;
         }
-        SharedPreferences p = ctx.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE);
+        SharedPreferences p = ctx.getSharedPreferences(ClientConfig.PREF_NAME, Context.MODE_PRIVATE);
         String expected = p.getString(KEY_DATA_SHA256, "").trim().toLowerCase();
         if (expected.isEmpty()) {
             return Status.VALID_LOCKED;
@@ -67,9 +69,24 @@ public class DataIntegrityManager {
                 return Status.MODIFIED_TAMPERED;
             }
             if (p.getBoolean(KEY_EXTRACTED_OK, false)) {
-                File marker = new File(getExtractedDir(ctx), ".lc_manifest_ok");
-                if (!marker.exists()) {
+                File extractRoot = getExtractedDir(ctx);
+                File manifest = new File(extractRoot, MANIFEST_FILE);
+                if (!manifest.exists()) {
                     return Status.MODIFIED_TAMPERED;
+                }
+                JSONObject map = new JSONObject(readTextFile(manifest));
+                Iterator<String> keys = map.keys();
+                while (keys.hasNext()) {
+                    String relPath = keys.next();
+                    String expectedFileHash = map.optString(relPath, "").toLowerCase();
+                    File targetFile = new File(extractRoot, relPath);
+                    if (!targetFile.exists() || !targetFile.isFile()) {
+                        return Status.MODIFIED_TAMPERED;
+                    }
+                    String actualFileHash = computeSha256(targetFile).toLowerCase();
+                    if (!actualFileHash.equals(expectedFileHash)) {
+                        return Status.MODIFIED_TAMPERED;
+                    }
                 }
             }
             return Status.VALID_LOCKED;
@@ -121,14 +138,15 @@ public class DataIntegrityManager {
                 out.flush();
             }
 
-            cb.onProgress(92, "Verifikasi SHA-256 & ekstraksi terkunci...");
+            cb.onProgress(90, "Verifikasi SHA-256 & ekstraksi terkunci...");
             String hash = computeSha256(temp);
 
             File extractRoot = getExtractedDir(ctx);
             deleteRecursive(extractRoot);
             extractRoot.mkdirs();
 
-            boolean extracted = extractZipLocked(temp, extractRoot);
+            JSONObject fileHashes = new JSONObject();
+            boolean extracted = extractZipLocked(temp, extractRoot, fileHashes);
 
             if (target.exists()) {
                 target.setWritable(true);
@@ -141,21 +159,21 @@ public class DataIntegrityManager {
             target.setReadOnly();
 
             if (extracted) {
-                File marker = new File(extractRoot, ".lc_manifest_ok");
-                try (FileOutputStream mOut = new FileOutputStream(marker)) {
-                    mOut.write(hash.getBytes("UTF-8"));
+                File manifest = new File(extractRoot, MANIFEST_FILE);
+                try (FileOutputStream mOut = new FileOutputStream(manifest)) {
+                    mOut.write(fileHashes.toString(2).getBytes(StandardCharsets.UTF_8));
                 }
-                marker.setReadOnly();
+                manifest.setReadOnly();
             }
 
-            ctx.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+            ctx.getSharedPreferences(ClientConfig.PREF_NAME, Context.MODE_PRIVATE)
                     .edit()
                     .putString(KEY_DATA_URL, urlStr)
                     .putString(KEY_DATA_SHA256, hash)
                     .putBoolean(KEY_EXTRACTED_OK, extracted)
                     .apply();
 
-            cb.onProgress(100, extracted ? "Terkunci & terekstrak." : "Terkunci (arsip non-zip).");
+            cb.onProgress(100, extracted ? "Terkunci & manifest SHA-256 tersimpan." : "Terkunci (arsip non-zip).");
             cb.onSuccess(target, hash);
         } catch (Exception e) {
             if (temp.exists()) temp.delete();
@@ -165,7 +183,7 @@ public class DataIntegrityManager {
         }
     }
 
-    private static boolean extractZipLocked(File zipFile, File destDir) {
+    private static boolean extractZipLocked(File zipFile, File destDir, JSONObject outHashes) {
         String canonDest;
         try {
             canonDest = destDir.getCanonicalPath();
@@ -177,7 +195,8 @@ public class DataIntegrityManager {
         try (ZipInputStream zis = new ZipInputStream(new FileInputStream(zipFile))) {
             ZipEntry entry;
             while ((entry = zis.getNextEntry()) != null) {
-                File outFile = new File(destDir, entry.getName());
+                String cleanName = entry.getName().replace('\\', '/');
+                File outFile = new File(destDir, cleanName);
                 String canonOut = outFile.getCanonicalPath();
                 if (!canonOut.startsWith(canonDest + File.separator)) {
                     throw new SecurityException("Zip Slip diblokir");
@@ -194,6 +213,7 @@ public class DataIntegrityManager {
                         }
                     }
                     outFile.setReadOnly();
+                    outHashes.put(cleanName, computeSha256(outFile));
                 }
                 zis.closeEntry();
             }
@@ -201,6 +221,18 @@ public class DataIntegrityManager {
         } catch (Exception e) {
             return false;
         }
+    }
+
+    private static String readTextFile(File file) throws Exception {
+        StringBuilder sb = new StringBuilder();
+        try (FileInputStream in = new FileInputStream(file)) {
+            byte[] buf = new byte[4096];
+            int n;
+            while ((n = in.read(buf)) != -1) {
+                sb.append(new String(buf, 0, n, StandardCharsets.UTF_8));
+            }
+        }
+        return sb.toString();
     }
 
     private static void deleteRecursive(File f) {

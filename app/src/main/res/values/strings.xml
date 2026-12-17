@@ -1,7 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">LANHG CLIENT BETA</string>
-    <string name="lc_tag">LC BETA</string>
-    <string name="lc_subtitle">SA-MP Android Launcher</string>
-    <string name="lc_status">Engine Locked • Integrity Ready</string>
+    <string name="app_name">LANG CLIENT BETA</string>
 </resources>

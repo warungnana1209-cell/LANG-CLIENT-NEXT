@@ -28,7 +28,7 @@ public class MainActivity extends Activity {
     private final Runnable loadTick = new Runnable() {
         @Override
         public void run() {
-            progress += 4;
+            progress += 5;
             if (progress > 100) progress = 100;
             pbLoading.setProgress(progress);
             tvPercent.setText(progress + "%");
@@ -42,9 +42,9 @@ public class MainActivity extends Activity {
             }
 
             if (progress < 100) {
-                handler.postDelayed(this, 30);
+                handler.postDelayed(this, 25);
             } else {
-                handler.postDelayed(() -> showMainMenu(), 200);
+                handler.postDelayed(() -> showMainMenu(), 180);
             }
         }
     };
@@ -71,7 +71,7 @@ public class MainActivity extends Activity {
         findViewById(R.id.btn_play).setOnClickListener(v -> startDefaultOrSelectedServer());
 
         refreshHudInfo();
-        handler.postDelayed(loadTick, 150);
+        handler.postDelayed(loadTick, 120);
     }
 
     @Override
@@ -99,7 +99,7 @@ public class MainActivity extends Activity {
         String host = prefs.getString(ClientConfig.KEY_SELECTED_HOST, ClientConfig.DEFAULT_SERVER_HOST);
         int port = prefs.getInt(ClientConfig.KEY_SELECTED_PORT, ClientConfig.DEFAULT_SERVER_PORT);
         boolean isDefault = ClientConfig.DEFAULT_SERVER_HOST.equals(host) && port == ClientConfig.DEFAULT_SERVER_PORT;
-        tvTargetServer.setText((isDefault ? "Default Server: " : "Server: ") + host + ":" + port);
+        tvTargetServer.setText((isDefault ? "Default Server: " : "Selected Server: ") + host + ":" + port);
     }
 
     private void startDefaultOrSelectedServer() {
@@ -134,10 +134,10 @@ public class MainActivity extends Activity {
     }
 
     private void showMainMenu() {
-        layerLoading.animate().alpha(0f).setDuration(300).withEndAction(() -> layerLoading.setVisibility(View.GONE));
+        layerLoading.animate().alpha(0f).setDuration(280).withEndAction(() -> layerLoading.setVisibility(View.GONE));
         layerMenu.setVisibility(View.VISIBLE);
         layerMenu.setAlpha(0f);
-        layerMenu.animate().alpha(1f).setDuration(380);
+        layerMenu.animate().alpha(1f).setDuration(350);
     }
 
     private void enableImmersiveMode() {
