@@ -120,12 +120,7 @@ public class ServersActivity extends Activity {
             return;
         }
 
-        new AlertDialog.Builder(this)
-                .setTitle("Connect ke Server SA-MP")
-                .setMessage("Server: " + host + ":" + port + "\nNickname: " + nick + "\nEngine Terkunci: " + ClientConfig.LOCKED_SAMP_ENGINE_PACKAGE)
-                .setPositiveButton("CONNECT", (d, w) -> launchSampEngine(host, port, nick))
-                .setNegativeButton("Pilih Saja", null)
-                .show();
+        UiPopup.showConfirmConnect(this, host, port, nick, () -> launchSampEngine(host, port, nick));
     }
 
     private void launchSampEngine(String host, int port, String nick) {
@@ -152,24 +147,19 @@ public class ServersActivity extends Activity {
     }
 
     private void showAddServerDialog() {
-        EditText input = new EditText(this);
-        input.setHint("Contoh: 127.0.0.1:7777");
-        input.setSingleLine(true);
-
-        new AlertDialog.Builder(this)
-                .setTitle("Tambah Server SA-MP")
-                .setView(input)
-                .setPositiveButton("Simpan", (d, w) -> {
-                    String addr = input.getText().toString().trim();
-                    if (addr.isEmpty()) return;
-                    if (!addr.contains(":")) addr = addr + ":" + ClientConfig.DEFAULT_SERVER_PORT;
-                    Set<String> set = new HashSet<>(prefs.getStringSet(KEY_SERVERS, new HashSet<>()));
-                    set.add(addr);
-                    prefs.edit().putStringSet(KEY_SERVERS, set).apply();
-                    loadServers();
-                })
-                .setNegativeButton("Batal", null)
-                .show();
+        UiPopup.showAddServer(this, (host, port, setActive) -> {
+            String addr = host + ":" + port;
+            Set<String> set = new HashSet<>(prefs.getStringSet(KEY_SERVERS, new HashSet<>()));
+            set.add(addr);
+            SharedPreferences.Editor ed = prefs.edit().putStringSet(KEY_SERVERS, set);
+            if (setActive) {
+                ed.putString(ClientConfig.KEY_SELECTED_HOST, host)
+                  .putInt(ClientConfig.KEY_SELECTED_PORT, port);
+            }
+            ed.apply();
+            Toast.makeText(this, "Server tersimpan: " + addr, Toast.LENGTH_SHORT).show();
+            loadServers();
+        });
     }
 
     private void removeServer(String entry) {

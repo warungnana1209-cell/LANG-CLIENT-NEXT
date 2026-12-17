@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_dialog_ios_dark"
+    android:orientation="vertical"
+    android:padding="20dp">
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Tambah Server"
+        android:textColor="@color/lc_text_primary"
+        android:textSize="16sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:text="Masukkan alamat IP dan port SA-MP / open.mp."
+        android:textColor="@color/lc_text_secondary"
+        android:textSize="12sp" />
+
+    <EditText
+        android:id="@+id/et_dialog_host"
+        android:layout_width="match_parent"
+        android:layout_height="44dp"
+        android:layout_marginTop="14dp"
+        android:background="@drawable/bg_btn_secondary"
+        android:hint="IP Server (contoh: 127.0.0.1)"
+        android:inputType="textUri"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:singleLine="true"
+        android:textColor="@color/lc_text_primary"
+        android:textColorHint="@color/lc_text_muted"
+        android:textSize="13sp" />
+
+    <EditText
+        android:id="@+id/et_dialog_port"
+        android:layout_width="match_parent"
+        android:layout_height="44dp"
+        android:layout_marginTop="10dp"
+        android:background="@drawable/bg_btn_secondary"
+        android:hint="Port (default: 7777)"
+        android:inputType="number"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:singleLine="true"
+        android:textColor="@color/lc_text_primary"
+        android:textColorHint="@color/lc_text_muted"
+        android:textSize="13sp" />
+
+    <CheckBox
+        android:id="@+id/cb_set_active_server"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:checked="true"
+        android:text="Jadikan target utama tombol Play"
+        android:textColor="@color/lc_text_secondary"
+        android:textSize="12sp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:gravity="end"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/btn_dialog_cancel"
+            android:layout_width="wrap_content"
+            android:layout_height="38dp"
+            android:layout_marginEnd="8dp"
+            android:background="@drawable/bg_btn_secondary"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:text="Batal"
+            android:textAllCaps="false"
+            android:textColor="@color/lc_text_primary"
+            android:textSize="13sp" />
+
+        <Button
+            android:id="@+id/btn_dialog_save"
+            android:layout_width="wrap_content"
+            android:layout_height="38dp"
+            android:background="@drawable/bg_btn_primary"
+            android:paddingStart="18dp"
+            android:paddingEnd="18dp"
+            android:text="Simpan Server"
+            android:textAllCaps="false"
+            android:textColor="#FFFFFF"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+</LinearLayout>
