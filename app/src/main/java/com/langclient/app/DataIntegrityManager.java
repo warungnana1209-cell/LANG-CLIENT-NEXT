@@ -2,6 +2,7 @@ package com.langclient.app;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.net.Uri;
 
 import org.json.JSONObject;
 
@@ -263,5 +264,72 @@ public class DataIntegrityManager {
             sb.append(String.format("%02x", b));
         }
         return sb.toString();
+    }
+
+    public static void importAndLockFromUri(Context ctx, Uri sourceUri, DownloadCallback cb) {
+        File target = getDataFile(ctx);
+        File temp = new File(getDataDir(ctx), DATA_FILENAME + ".part");
+
+        try {
+            cb.onProgress(5, "Membaca file data dari penyimpanan...");
+            try (InputStream in = ctx.getContentResolver().openInputStream(sourceUri);
+                 FileOutputStream out = new FileOutputStream(temp)) {
+                if (in == null) {
+                    cb.onError("Gagal membuka file yang dipilih.");
+                    return;
+                }
+                byte[] buf = new byte[16 * 1024];
+                int n;
+                long copied = 0;
+                while ((n = in.read(buf)) != -1) {
+                    out.write(buf, 0, n);
+                    copied += n;
+                    int pct = Math.min(85, 5 + (int) ((copied / (1024L * 1024L)) % 80));
+                    cb.onProgress(pct, "Mengimpor data... " + (copied / 1024) + " KB");
+                }
+                out.flush();
+            }
+
+            cb.onProgress(90, "Verifikasi SHA-256 & ekstraksi terkunci...");
+            String hash = computeSha256(temp);
+
+            File extractRoot = getExtractedDir(ctx);
+            deleteRecursive(extractRoot);
+            extractRoot.mkdirs();
+
+            JSONObject fileHashes = new JSONObject();
+            boolean extracted = extractZipLocked(temp, extractRoot, fileHashes);
+
+            if (target.exists()) {
+                target.setWritable(true);
+                target.delete();
+            }
+            if (!temp.renameTo(target)) {
+                cb.onError("Gagal menyimpan file data.");
+                return;
+            }
+            target.setReadOnly();
+
+            if (extracted) {
+                File manifest = new File(extractRoot, MANIFEST_FILE);
+                try (FileOutputStream mOut = new FileOutputStream(manifest)) {
+                    mOut.write(fileHashes.toString(2).getBytes(StandardCharsets.UTF_8));
+                }
+                manifest.setReadOnly();
+            }
+
+            ctx.getSharedPreferences(ClientConfig.PREF_NAME, Context.MODE_PRIVATE)
+                    .edit()
+                    .putString(KEY_DATA_URL, sourceUri.toString())
+                    .putString(KEY_DATA_SHA256, hash)
+                    .putBoolean(KEY_EXTRACTED_OK, extracted)
+                    .apply();
+
+            cb.onProgress(100, extracted ? "Diimpor & manifest SHA-256 terkunci." : "Diimpor & terkunci.");
+            cb.onSuccess(target, hash);
+        } catch (Exception e) {
+            if (temp.exists()) temp.delete();
+            cb.onError("Import gagal: " + e.getMessage());
+        }
     }
 }

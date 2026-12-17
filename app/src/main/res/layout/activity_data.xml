@@ -122,13 +122,13 @@
                 android:textStyle="bold" />
 
             <Button
-                android:id="@+id/btn_download_data"
+                android:id="@+id/btn_import_data"
                 android:layout_width="wrap_content"
                 android:layout_height="40dp"
                 android:background="@drawable/bg_btn_primary"
                 android:paddingStart="20dp"
                 android:paddingEnd="20dp"
-                android:text="DOWNLOAD &amp; KUNCI DATA"
+                android:text="IMPORT FILE"
                 android:textColor="#FFFFFF"
                 android:textSize="11sp"
                 android:textStyle="bold" />
