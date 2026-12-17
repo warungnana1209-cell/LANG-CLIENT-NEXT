@@ -2,6 +2,7 @@ package com.langclient.app;
 
 import android.app.Activity;
 import android.app.AlertDialog;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
 import android.os.Build;
@@ -78,6 +79,7 @@ public class ServersActivity extends Activity {
             tvMeta.setText(host + ":" + port);
 
             final int finalPort = port;
+            row.setOnClickListener(v -> confirmConnect(host, finalPort));
             row.setOnLongClickListener(v -> {
                 removeServer(entry);
                 return true;
@@ -91,7 +93,7 @@ public class ServersActivity extends Activity {
                     if (info.online) {
                         dot.setBackgroundColor(Color.parseColor("#22C55E"));
                         tvName.setText(info.hostname);
-                        tvMeta.setText(info.gamemode + "  •  " + info.language + "  •  " + host + ":" + finalPort);
+                        tvMeta.setText(info.gamemode + "  •  " + info.language + "  •  Ketuk untuk CONNECT");
                         tvPlayers.setText(info.players + " / " + info.maxPlayers);
                         tvPing.setText(info.pingMs + " ms");
                     } else {
@@ -103,6 +105,39 @@ public class ServersActivity extends Activity {
                     }
                 });
             });
+        }
+    }
+
+    private void confirmConnect(String host, int port) {
+        String nick = prefs.getString("nickname", "").trim();
+        if (nick.isEmpty()) {
+            Toast.makeText(this, "Isi Nickname dulu di menu SETTINGS!", Toast.LENGTH_LONG).show();
+            startActivity(new Intent(this, SettingsActivity.class));
+            return;
+        }
+        String pkg = prefs.getString("engine_pkg", "ru.unisamp_mobile.game").trim();
+        new AlertDialog.Builder(this)
+                .setTitle("Connect ke Server SA-MP")
+                .setMessage("Server: " + host + ":" + port + "\nNickname: " + nick + "\nEngine: " + pkg)
+                .setPositiveButton("CONNECT", (d, w) -> launchSampEngine(pkg, host, port, nick))
+                .setNegativeButton("Batal", null)
+                .show();
+    }
+
+    private void launchSampEngine(String enginePkg, String host, int port, String nick) {
+        try {
+            Intent launch = getPackageManager().getLaunchIntentForPackage(enginePkg);
+            if (launch == null) {
+                Toast.makeText(this, "Engine SA-MP (" + enginePkg + ") tidak ditemukan. Cek package di SETTINGS.", Toast.LENGTH_LONG).show();
+                return;
+            }
+            launch.putExtra("host", host);
+            launch.putExtra("port", port);
+            launch.putExtra("nickname", nick);
+            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(launch);
+        } catch (Exception e) {
+            Toast.makeText(this, "Gagal membuka engine: " + e.getMessage(), Toast.LENGTH_LONG).show();
         }
     }
 
