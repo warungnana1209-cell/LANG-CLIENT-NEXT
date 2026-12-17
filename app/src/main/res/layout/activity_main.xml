@@ -21,7 +21,7 @@
         <View
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:background="#99090E18" />
+            android:background="#D9070B13" />
 
         <!-- Left compact status strip -->
         <LinearLayout
@@ -107,7 +107,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
                 android:gravity="center"
-                android:text="Verifikasi paket data SHA-256 sebelum membuka menu utama."
+                android:text="Impor paket data di Data Vault (sekali saja, lalu terkunci otomatis)."
                 android:textColor="@color/lc_text_muted"
                 android:textSize="11sp" />
 
@@ -138,12 +138,12 @@
                     android:background="@drawable/bg_btn_primary"
                     android:paddingStart="16dp"
                     android:paddingEnd="16dp"
-                    android:text="Pasang Data APK"
+                    android:text="Cek Vault"
                     android:textAllCaps="false"
                     android:textColor="#FFFFFF"
                     android:textSize="11sp"
                     android:textStyle="bold"
-                    android:visibility="gone" />
+                    android:visibility="visible" />
             </LinearLayout>
 
             <LinearLayout

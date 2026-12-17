@@ -151,9 +151,9 @@ public class MainActivity extends Activity {
             tvStatus.setTextColor(Color.parseColor("#EF4444"));
             tvGateHint.setText("File data terdeteksi berubah. Unduh ulang paket resmi untuk membuka akses.");
         } else {
-            tvStatus.setText("GAME DATA MISSING • DOWNLOAD REQUIRED");
+            tvStatus.setText("GAME DATA MISSING • VAULT REQUIRED");
             tvStatus.setTextColor(Color.parseColor("#F59E0B"));
-            tvGateHint.setText("Paket data SA-MP belum ditemukan. Masukkan URL di ATUR URL / CEK atau unduh otomatis.");
+            tvGateHint.setText("Paket data SA-MP belum ditemukan. Masukkan URL di Data Vault atau unduh otomatis.");
         }
 
         SharedPreferences prefs = getSharedPreferences(ClientConfig.PREF_NAME, MODE_PRIVATE);
