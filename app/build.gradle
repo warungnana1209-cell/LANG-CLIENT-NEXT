@@ -19,3 +19,11 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 }
+
+dependencies {
+    implementation project(':core-common')
+    implementation project(':core-network')
+    implementation project(':core-settings')
+    implementation project(':game-bridge')
+    implementation project(':game-native')
+}
