@@ -10,6 +10,9 @@ public final class ClientConfig {
     public static final String DEFAULT_SERVER_HOST = "127.0.0.1";
     public static final int DEFAULT_SERVER_PORT = 7777;
 
+    // Default URL arsip data SA-MP (kosongkan "" jika ingin isi manual di layar DATA)
+    public static final String DEFAULT_DATA_URL = "";
+
     // SharedPreferences keys
     public static final String PREF_NAME = "lc_prefs";
     public static final String KEY_COINS = "player_coins";
