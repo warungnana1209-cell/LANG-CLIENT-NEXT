@@ -16,6 +16,8 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
+import com.langclient.app.engine.SampEngineBridge;
+
 import java.util.HashSet;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
@@ -109,36 +111,37 @@ public class ServersActivity extends Activity {
     }
 
     private void confirmConnect(String host, int port) {
+        if (LcConfig.REQUIRE_DATA_BEFORE_CONNECT) {
+            DataIntegrityManager.Status status = DataIntegrityManager.checkStatus(this);
+            if (status != DataIntegrityManager.Status.VALID_LOCKED) {
+                String msg = status == DataIntegrityManager.Status.MODIFIED_TAMPERED
+                        ? "Data SA-MP terdeteksi dimodifikasi/rusak! Unduh ulang dulu."
+                        : "Data SA-MP belum diunduh. Wajib unduh data dulu sebelum masuk server.";
+                Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
+                startActivity(new Intent(this, DataActivity.class));
+                return;
+            }
+        }
+
         String nick = prefs.getString("nickname", "").trim();
         if (nick.isEmpty()) {
             Toast.makeText(this, "Isi Nickname dulu di menu SETTINGS!", Toast.LENGTH_LONG).show();
             startActivity(new Intent(this, SettingsActivity.class));
             return;
         }
-        String pkg = prefs.getString("engine_pkg", "ru.unisamp_mobile.game").trim();
+
+        String detected = SampEngineBridge.detectInstalledEngine(this);
+        String engineLabel = detected != null ? detected : LcConfig.SAMP_ENGINE_PACKAGE + " (belum terpasang)";
+
         new AlertDialog.Builder(this)
                 .setTitle("Connect ke Server SA-MP")
-                .setMessage("Server: " + host + ":" + port + "\nNickname: " + nick + "\nEngine: " + pkg)
-                .setPositiveButton("CONNECT", (d, w) -> launchSampEngine(pkg, host, port, nick))
+                .setMessage("Server: " + host + ":" + port
+                        + "\nNickname: " + nick
+                        + "\nEngine Ori: " + engineLabel
+                        + "\nData: VALID & READ-ONLY")
+                .setPositiveButton("CONNECT", (d, w) -> SampEngineBridge.launchAndConnect(this, host, port, nick))
                 .setNegativeButton("Batal", null)
                 .show();
-    }
-
-    private void launchSampEngine(String enginePkg, String host, int port, String nick) {
-        try {
-            Intent launch = getPackageManager().getLaunchIntentForPackage(enginePkg);
-            if (launch == null) {
-                Toast.makeText(this, "Engine SA-MP (" + enginePkg + ") tidak ditemukan. Cek package di SETTINGS.", Toast.LENGTH_LONG).show();
-                return;
-            }
-            launch.putExtra("host", host);
-            launch.putExtra("port", port);
-            launch.putExtra("nickname", nick);
-            launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            startActivity(launch);
-        } catch (Exception e) {
-            Toast.makeText(this, "Gagal membuka engine: " + e.getMessage(), Toast.LENGTH_LONG).show();
-        }
     }
 
     private void showAddServerDialog() {

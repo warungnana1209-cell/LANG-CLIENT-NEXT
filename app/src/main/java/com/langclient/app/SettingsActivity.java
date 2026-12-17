@@ -48,6 +48,11 @@ public class SettingsActivity extends Activity {
         tvOpacity = findViewById(R.id.tv_hud_opacity);
         tvChatSize = findViewById(R.id.tv_chat_size);
 
+        // Kunci permanen package engine SA-MP
+        etEnginePkg.setText(LcConfig.SAMP_ENGINE_PACKAGE + " (Terkunci)");
+        etEnginePkg.setEnabled(false);
+        etEnginePkg.setFocusable(false);
+
         loadValues();
         setupSeekBars();
 
@@ -97,7 +102,6 @@ public class SettingsActivity extends Activity {
     private void loadValues() {
         etNick.setText(prefs.getString("nickname", ""));
         etFps.setText(String.valueOf(prefs.getInt("fps_limit", 60)));
-        etEnginePkg.setText(prefs.getString("engine_pkg", "ru.unisamp_mobile.game"));
         swVoice.setChecked(prefs.getBoolean("voice_enabled", true));
         swAutoReconnect.setChecked(prefs.getBoolean("auto_reconnect", true));
         swRadar.setChecked(prefs.getBoolean("show_radar", true));
@@ -131,7 +135,6 @@ public class SettingsActivity extends Activity {
         prefs.edit()
                 .putString("nickname", etNick.getText().toString().trim())
                 .putInt("fps_limit", fps)
-                .putString("engine_pkg", etEnginePkg.getText().toString().trim())
                 .putBoolean("voice_enabled", swVoice.isChecked())
                 .putBoolean("auto_reconnect", swAutoReconnect.isChecked())
                 .putBoolean("show_radar", swRadar.isChecked())

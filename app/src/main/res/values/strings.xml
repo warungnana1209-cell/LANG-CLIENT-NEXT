@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">LANG CLIENT</string>
-    <string name="lc_tag">LC</string>
-    <string name="lc_subtitle">SA-MP Android Client - Build Awal</string>
-    <string name="lc_status">Pipeline GitHub Actions aktif</string>
+    <string name="app_name">LANHG CLIENT BETA</string>
+    <string name="lc_tag">LC BETA</string>
+    <string name="lc_subtitle">SA-MP Android Launcher</string>
+    <string name="lc_status">Engine Locked • Integrity Ready</string>
 </resources>

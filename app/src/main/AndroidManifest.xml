@@ -34,5 +34,10 @@
             android:exported="false"
             android:screenOrientation="sensorLandscape" />
 
+        <activity
+            android:name=".ShopActivity"
+            android:exported="false"
+            android:screenOrientation="sensorLandscape" />
+
     </application>
 </manifest>
