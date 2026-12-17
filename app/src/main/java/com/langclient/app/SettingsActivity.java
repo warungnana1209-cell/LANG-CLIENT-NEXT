@@ -1,6 +1,5 @@
 package com.langclient.app;
 
-import android.content.Intent;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Bundle;
@@ -62,7 +61,7 @@ public class SettingsActivity extends AppCompatActivity {
         tvHudFile = findViewById(R.id.tv_hud_file);
         hudPreview = findViewById(R.id.hud_preview_view);
 
-        ArrayAdapter<String> langAdapter = new ArrayAdapter<>(
+        ArrayAdapter<String> langAdapter = new ArrayAdapter<String>(
                 this, android.R.layout.simple_spinner_dropdown_item, LANGUAGES);
         spLanguage.setAdapter(langAdapter);
 
@@ -86,16 +85,19 @@ public class SettingsActivity extends AppCompatActivity {
         tvHudFile.setText("HUD Aktif: " + importedHudName);
         refreshPreview();
 
-        btnImportHud.setOnClickListener(v -> pickHudLauncher.launch(new String[]{
-                "*/*"
-        }));
+        btnImportHud.setOnClickListener(v -> pickHudLauncher.launch(new String[]{"*/*"}));
 
         SeekBar.OnSeekBarChangeListener previewListener = new SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
+            @Override
+            public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
                 refreshPreview();
             }
-            @Override public void onStartTrackingTouch(SeekBar seekBar) {}
-            @Override public void onStopTrackingTouch(SeekBar seekBar) {}
+
+            @Override
+            public void onStartTrackingTouch(SeekBar seekBar) {}
+
+            @Override
+            public void onStopTrackingTouch(SeekBar seekBar) {}
         };
         sbHudScale.setOnSeekBarChangeListener(previewListener);
         swVoice.setOnCheckedChangeListener((b, isChecked) -> refreshPreview());
@@ -108,7 +110,9 @@ public class SettingsActivity extends AppCompatActivity {
         if (uri == null) return;
         try {
             String rawName = uri.getLastPathSegment();
-            String safeName = (rawName == null ? "custom_hud.lchud" : rawName.replaceAll("[^A-Za-z0-9._-]", "_"));
+            String safeName = (rawName == null
+                    ? "custom_hud.lchud"
+                    : rawName.replaceAll("[^A-Za-z0-9._-]", "_"));
             File hudDir = new File(getFilesDir(), "hud_presets");
             if (!hudDir.exists()) hudDir.mkdirs();
             File outFile = new File(hudDir, safeName);
