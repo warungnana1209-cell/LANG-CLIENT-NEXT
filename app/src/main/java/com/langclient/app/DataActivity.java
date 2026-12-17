@@ -26,7 +26,6 @@ public class DataActivity extends Activity {
     private TextView tvStatus, tvHash, tvInfo;
     private EditText etUrl;
     private ProgressBar pb;
-    private Button btnImport;
     private final ExecutorService executor = Executors.newSingleThreadExecutor();
 
     @Override
@@ -40,14 +39,12 @@ public class DataActivity extends Activity {
         tvInfo = findViewById(R.id.tv_download_info);
         etUrl = findViewById(R.id.et_data_url);
         pb = findViewById(R.id.pb_data_download);
-        btnImport = findViewById(R.id.btn_import_data);
 
         SharedPreferences prefs = getSharedPreferences(DataIntegrityManager.PREF_NAME, MODE_PRIVATE);
         etUrl.setText(prefs.getString(DataIntegrityManager.KEY_DATA_URL, ClientConfig.DEFAULT_DATA_URL));
 
         findViewById(R.id.btn_back_data).setOnClickListener(v -> finish());
         findViewById(R.id.btn_verify_data).setOnClickListener(v -> refreshStatus());
-        btnImport.setOnClickListener(v -> openFilePicker());
 
         refreshStatus();
     }
@@ -67,7 +64,6 @@ public class DataActivity extends Activity {
         }
         Uri uri = data.getData();
         etUrl.setText(uri.toString());
-        btnImport.setEnabled(false);
 
         executor.execute(() -> DataIntegrityManager.importAndLockFromUri(this, uri, new DataIntegrityManager.DownloadCallback() {
             @Override
@@ -81,7 +77,6 @@ public class DataActivity extends Activity {
             @Override
             public void onSuccess(File file, String sha256) {
                 runOnUiThread(() -> {
-                    btnImport.setEnabled(true);
                     tvInfo.setText("Selesai! File diimpor & dikunci read-only.");
                     refreshStatus();
                     Toast.makeText(DataActivity.this, "Data berhasil diimpor & dikunci!", Toast.LENGTH_LONG).show();
@@ -91,7 +86,6 @@ public class DataActivity extends Activity {
             @Override
             public void onError(String message) {
                 runOnUiThread(() -> {
-                    btnImport.setEnabled(true);
                     tvInfo.setText(message);
                     Toast.makeText(DataActivity.this, message, Toast.LENGTH_LONG).show();
                 });
