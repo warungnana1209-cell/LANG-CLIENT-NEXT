@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <androidx.constraintlayout.widget.ConstraintLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:app="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/lc_bg_primary">
@@ -27,7 +27,6 @@
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent" />
 
-    <!-- Top Left: ONLINE + Version -->
     <LinearLayout
         android:id="@+id/topBar"
         android:layout_width="wrap_content"
@@ -67,7 +66,6 @@
             android:textSize="11sp" />
     </LinearLayout>
 
-    <!-- Left Column: Rules, Community, Features -->
     <ScrollView
         android:id="@+id/leftCards"
         android:layout_width="250dp"
@@ -160,7 +158,6 @@
         </LinearLayout>
     </ScrollView>
 
-    <!-- Center: Logo & Identity -->
     <LinearLayout
         android:id="@+id/centerBrand"
         android:layout_width="0dp"
@@ -200,7 +197,6 @@
             android:textSize="13sp" />
     </LinearLayout>
 
-    <!-- Bottom: Progress Bar + Real Task Status -->
     <LinearLayout
         android:id="@+id/bottomBar"
         android:layout_width="0dp"
