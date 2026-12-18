@@ -3,6 +3,9 @@
     <color name="lc_bg_primary">#080C18</color>
     <color name="lc_bg_secondary">#101827</color>
     <color name="lc_bg_deep">#080C18</color>
+    <color name="lc_bg_card">#101827</color>
+    <color name="lc_bg_surface">#162033</color>
+    <color name="lc_border">#2A3B55</color>
     <color name="lc_panel_bg">#CC101827</color>
     <color name="lc_overlay_dark">#99080C18</color>
     <color name="lc_cyan">#24BFFF</color>
@@ -15,5 +18,6 @@
     <color name="lc_status_online">#31D17C</color>
     <color name="lc_status_offline">#F04452</color>
     <color name="lc_status_maintenance">#F4B740</color>
+    <color name="lc_warning">#F4B740</color>
     <color name="lc_border_cyan">#6624BFFF</color>
 </resources>
